@@ -1,0 +1,84 @@
+import type { ChimeId } from '@/lib/restChime';
+
+export type CategoryId =
+  | 'nuque'
+  | 'epaules'
+  | 'bras'
+  | 'pectoraux'
+  | 'dos'
+  | 'hanches'
+  | 'fessiers'
+  | 'ischios'
+  | 'quadriceps'
+  | 'mollets';
+
+/** Un etirement de la bibliotheque. */
+export interface Exercise {
+  id: string;
+  name: string;
+  category: CategoryId;
+  /** Duree de maintien proposee quand on l'ajoute a une seance. */
+  holdSec: number;
+  /** Se fait a gauche puis a droite : chaque repetition compte deux maintiens. */
+  bothSides: boolean;
+  notes: string;
+}
+
+/** Un etirement place dans une seance, avec ses propres reglages. */
+export interface RoutineItem {
+  id: string;
+  exerciseId: string;
+  holdSec: number;
+  reps: number;
+  notes: string;
+}
+
+export interface Routine {
+  id: string;
+  name: string;
+  items: RoutineItem[];
+  lastDoneAt?: number;
+}
+
+export interface Settings {
+  sound: boolean;
+  chimeId: ChimeId;
+  /** Petits bips sur les 3 dernieres secondes d'un maintien. */
+  countdownBeeps: boolean;
+  vibration: boolean;
+  /** Pause entre deux repetitions (ou deux cotes). 0 = on enchaine. */
+  transitionSec: number;
+  /** A la fin d'un exercice, le suivant demarre seul. */
+  autoNext: boolean;
+  keepAwake: boolean;
+}
+
+/** Copie figee d'un exercice au lancement : modifier la seance ne casse pas celle en cours. */
+export interface SessionItem {
+  id: string;
+  exerciseId: string;
+  name: string;
+  holdSec: number;
+  reps: number;
+  bothSides: boolean;
+  notes: string;
+  done: boolean;
+}
+
+export type Phase = 'hold' | 'prep';
+
+export interface Session {
+  routineId: string;
+  name: string;
+  startedAt: number;
+  items: SessionItem[];
+  current: number;
+  /** Maintien en cours dans l'exercice courant (repetitions x cotes). */
+  step: number;
+  phase: Phase;
+  running: boolean;
+  /** Heure de fin de la phase, quand le chrono tourne. */
+  endsAt: number | null;
+  /** Temps restant, quand le chrono est arrete. */
+  remainingMs: number;
+}

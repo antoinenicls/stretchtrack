@@ -1,0 +1,151 @@
+/**
+ * Etat de l'app, persiste dans le localStorage.
+ *
+ * Quelques dizaines d'exercices et de seances : pas besoin d'IndexedDB. Tout
+ * tient dans un seul objet, ecrit a chaque changement.
+ */
+
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { SEED_EXERCISES, SEED_ROUTINES } from '@/data/catalog';
+import * as engine from '@/lib/session';
+import type { Exercise, Routine, RoutineItem, Session, Settings } from '@/types';
+
+export const DEFAULT_SETTINGS: Settings = {
+  sound: true,
+  chimeId: 'cloche',
+  countdownBeeps: true,
+  vibration: true,
+  transitionSec: 5,
+  autoNext: false,
+  keepAwake: true,
+};
+
+export function uid(): string {
+  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+}
+
+interface State {
+  exercises: Exercise[];
+  routines: Routine[];
+  settings: Settings;
+  session: Session | null;
+
+  saveExercise: (exercise: Exercise) => void;
+  deleteExercise: (id: string) => void;
+
+  createRoutine: () => string;
+  updateRoutine: (id: string, patch: Partial<Omit<Routine, 'id'>>) => void;
+  deleteRoutine: (id: string) => void;
+  addItems: (routineId: string, exerciseIds: string[]) => void;
+  updateItem: (routineId: string, itemId: string, patch: Partial<Omit<RoutineItem, 'id'>>) => void;
+  removeItem: (routineId: string, itemId: string) => void;
+  moveItem: (routineId: string, itemId: string, direction: -1 | 1) => void;
+
+  updateSettings: (patch: Partial<Settings>) => void;
+
+  setSession: (session: Session | null) => void;
+  /** Termine la seance et note la date sur son modele. */
+  finishSession: () => void;
+}
+
+export const useStore = create<State>()(
+  persist(
+    (set, get) => ({
+      exercises: SEED_EXERCISES,
+      routines: SEED_ROUTINES,
+      settings: DEFAULT_SETTINGS,
+      session: null,
+
+      saveExercise: (exercise) =>
+        set((s) => ({
+          exercises: s.exercises.some((e) => e.id === exercise.id)
+            ? s.exercises.map((e) => (e.id === exercise.id ? exercise : e))
+            : [...s.exercises, exercise],
+        })),
+
+      // Retire aussi l'exercice des seances : une ligne orpheline n'aurait plus de nom.
+      deleteExercise: (id) =>
+        set((s) => ({
+          exercises: s.exercises.filter((e) => e.id !== id),
+          routines: s.routines.map((r) => ({ ...r, items: r.items.filter((it) => it.exerciseId !== id) })),
+        })),
+
+      createRoutine: () => {
+        const id = uid();
+        set((s) => ({ routines: [...s.routines, { id, name: '', items: [] }] }));
+        return id;
+      },
+
+      updateRoutine: (id, patch) =>
+        set((s) => ({ routines: s.routines.map((r) => (r.id === id ? { ...r, ...patch } : r)) })),
+
+      deleteRoutine: (id) => set((s) => ({ routines: s.routines.filter((r) => r.id !== id) })),
+
+      addItems: (routineId, exerciseIds) => {
+        const { exercises } = get();
+        const items: RoutineItem[] = exerciseIds.flatMap((exId) => {
+          const ex = exercises.find((e) => e.id === exId);
+          return ex ? [{ id: uid(), exerciseId: ex.id, holdSec: ex.holdSec, reps: 1, notes: '' }] : [];
+        });
+        set((s) => ({
+          routines: s.routines.map((r) => (r.id === routineId ? { ...r, items: [...r.items, ...items] } : r)),
+        }));
+      },
+
+      updateItem: (routineId, itemId, patch) =>
+        set((s) => ({
+          routines: s.routines.map((r) =>
+            r.id === routineId
+              ? { ...r, items: r.items.map((it) => (it.id === itemId ? { ...it, ...patch } : it)) }
+              : r,
+          ),
+        })),
+
+      removeItem: (routineId, itemId) =>
+        set((s) => ({
+          routines: s.routines.map((r) =>
+            r.id === routineId ? { ...r, items: r.items.filter((it) => it.id !== itemId) } : r,
+          ),
+        })),
+
+      moveItem: (routineId, itemId, direction) =>
+        set((s) => ({
+          routines: s.routines.map((r) => {
+            if (r.id !== routineId) return r;
+            const i = r.items.findIndex((it) => it.id === itemId);
+            const j = i + direction;
+            if (i < 0 || j < 0 || j >= r.items.length) return r;
+            const items = [...r.items];
+            [items[i], items[j]] = [items[j]!, items[i]!];
+            return { ...r, items };
+          }),
+        })),
+
+      updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
+
+      setSession: (session) => set({ session }),
+
+      finishSession: () => {
+        const { session } = get();
+        if (!session) return;
+        const now = Date.now();
+        set((s) => ({
+          session: null,
+          routines: engine.isFinished(session)
+            ? s.routines.map((r) => (r.id === session.routineId ? { ...r, lastDoneAt: now } : r))
+            : s.routines,
+        }));
+      },
+    }),
+    {
+      name: 'stretchtrack',
+      version: 1,
+      // Un reglage ajoute plus tard prend sa valeur par defaut.
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<State>;
+        return { ...current, ...p, settings: { ...DEFAULT_SETTINGS, ...p.settings } };
+      },
+    },
+  ),
+);

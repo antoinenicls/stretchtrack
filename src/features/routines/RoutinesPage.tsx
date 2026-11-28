@@ -1,0 +1,96 @@
+import { useNavigate } from 'react-router-dom';
+import { ListChecks, Plus } from 'lucide-react';
+import { useStore } from '@/store/store';
+import { estimateSec } from '@/lib/session';
+import { Button, EmptyState, PageTitle } from '@/ui/primitives';
+import { useLaunch } from '@/features/session/useLaunch';
+import type { Exercise, Routine } from '@/types';
+
+/** Duree estimee d'un modele, a partir des exercices de la bibliotheque. */
+export function routineEstimate(routine: Routine, exercises: Exercise[], transitionSec: number): number {
+  const items = routine.items.flatMap((it) => {
+    const ex = exercises.find((e) => e.id === it.exerciseId);
+    return ex ? [{ holdSec: it.holdSec, reps: it.reps, bothSides: ex.bothSides }] : [];
+  });
+  return estimateSec(items, transitionSec);
+}
+
+function lastDone(at: number | undefined): string | null {
+  if (!at) return null;
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((day(new Date()) - day(new Date(at))) / 86_400_000);
+  if (days <= 0) return 'Faite aujourd’hui';
+  if (days === 1) return 'Faite hier';
+  return `Faite il y a ${days} j`;
+}
+
+export default function RoutinesPage() {
+  const routines = useStore((s) => s.routines);
+  const exercises = useStore((s) => s.exercises);
+  const transitionSec = useStore((s) => s.settings.transitionSec);
+  const createRoutine = useStore((s) => s.createRoutine);
+  const navigate = useNavigate();
+  const { launch, sheet } = useLaunch();
+
+  const create = () => navigate(`/seances/${createRoutine()}?nouvelle=1`);
+
+  return (
+    <div className="pb-6">
+      <PageTitle>Séances</PageTitle>
+
+      <div className="mt-3 px-4">
+        <div className="mb-3 flex items-center gap-2">
+          <h2 className="min-w-0 flex-1 font-display text-[19px] font-extrabold tracking-[-0.03em]">
+            Mes séances
+          </h2>
+          <Button variant="tinted" className="h-9 min-h-0 shrink-0 gap-1 px-3.5 text-[14px]" onClick={create}>
+            <Plus size={16} strokeWidth={2.6} />
+            Créer
+          </Button>
+        </div>
+
+        {routines.length === 0 ? (
+          <EmptyState
+            icon={<ListChecks size={36} />}
+            title="Aucune séance"
+            action={<Button onClick={create}>Créer une séance</Button>}
+          />
+        ) : (
+          <ul className="stagger space-y-2">
+            {routines.map((routine) => {
+              const minutes = Math.max(1, Math.round(routineEstimate(routine, exercises, transitionSec) / 60));
+              const last = lastDone(routine.lastDoneAt);
+              return (
+                <li key={routine.id}>
+                  <div className="card flex items-center gap-3 p-3">
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/seances/${routine.id}`)}
+                      className="min-w-0 flex-1 pl-1 text-left"
+                    >
+                      <span className="block font-display text-[16px] font-extrabold leading-snug tracking-[-0.02em]">
+                        {routine.name || 'Séance sans nom'}
+                      </span>
+                      <span className="num mt-0.5 block text-[13px] text-ink-2">
+                        {routine.items.length} exercice{routine.items.length > 1 ? 's' : ''} · ≈ {minutes} min
+                      </span>
+                      {last && <span className="mt-0.5 block text-[12px] text-ink-3">{last}</span>}
+                    </button>
+                    <Button
+                      className="px-4"
+                      disabled={routine.items.length === 0}
+                      onClick={() => launch(routine)}
+                    >
+                      Lancer
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+      {sheet}
+    </div>
+  );
+}

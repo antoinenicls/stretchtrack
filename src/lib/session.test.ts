@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise, Routine, Settings } from '@/types';
-import { catchUp, createSession, estimateSec, pause, remainingMs, start, stepLabel, toggleDone } from './session';
+import { catchUp, createSession, elapsedMs, estimateSec, pause, remainingMs, start, stepLabel, toggleDone } from './session';
 
 const exercises: Exercise[] = [
   { id: 'a', name: 'A', category: 'dos', holdSec: 30, bothSides: false, notes: 'note A' },
@@ -65,5 +65,26 @@ describe('session', () => {
     const s = createSession(routine, exercises, 0)!;
     // A : 2 x 20 + 5 ; transition 5 ; B : 2 cotes x 10 + 5.
     expect(estimateSec(s.items, 5)).toBe(45 + 5 + 25);
+  });
+
+  it('fige le temps de la seance une fois tout coche', () => {
+    let s = createSession(routine, exercises, 0)!;
+    s = toggleDone(s, 0, 60_000);
+    expect(s.finishedAt).toBeUndefined();
+    s = toggleDone(s, 1, 90_000);
+    expect(elapsedMs(s, 500_000)).toBe(90_000);
+    // Decocher relance le temps.
+    s = toggleDone(s, 1, 100_000);
+    expect(elapsedMs(s, 500_000)).toBe(500_000);
+  });
+
+  it('fige le temps a la fin du dernier maintien, pas au moment ou on le constate', () => {
+    let s = createSession(routine, exercises, 0)!;
+    s = toggleDone(s, 0, 0);
+    s = start(s, 1_000);
+    // Exercice b : 10 s, chaque cote, pause de 5 s -> fini a 1 + 10 + 5 + 10 = 26 s.
+    s = catchUp(s, 300_000, settings).session;
+    expect(s.finishedAt).toBe(26_000);
+    expect(elapsedMs(s, 999_000)).toBe(26_000);
   });
 });

@@ -86,6 +86,8 @@ export interface Session {
   routineId: string;
   name: string;
   startedAt: number;
+  /** Heure ou le dernier exercice a ete fait : le temps de la seance s'arrete la. */
+  finishedAt?: number;
   items: SessionItem[];
   current: number;
   /** Maintien en cours dans l'exercice courant (repetitions x cotes). */

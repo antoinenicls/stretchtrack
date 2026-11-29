@@ -110,19 +110,33 @@ export function nextPending(items: SessionItem[], from: number): number {
   return -1;
 }
 
-export function toggleDone(s: Session, index: number): Session {
+export function isFinished(s: Pick<Session, 'items'>): boolean {
+  return s.items.every((it) => it.done);
+}
+
+/**
+ * Pose ou retire l'heure de fin selon que tout est coche. Decocher un
+ * exercice apres coup relance le temps ; recocher ne l'ecrase pas.
+ */
+function stampFinish(s: Session, at: number): Session {
+  if (!isFinished(s)) return s.finishedAt === undefined ? s : { ...s, finishedAt: undefined };
+  return s.finishedAt === undefined ? { ...s, finishedAt: at } : s;
+}
+
+/** Temps ecoule depuis le debut, fige une fois la seance terminee. */
+export function elapsedMs(s: Session, now: number): number {
+  return Math.max(0, (s.finishedAt ?? now) - s.startedAt);
+}
+
+export function toggleDone(s: Session, index: number, now: number = Date.now()): Session {
   const items = s.items.map((it, i) => (i === index ? { ...it, done: !it.done } : it));
-  const next = { ...s, items };
+  const next = stampFinish({ ...s, items }, now);
   // Cocher l'exercice courant a la main : on passe au suivant.
   if (index === s.current && items[index]!.done) {
     const n = nextPending(items, index);
     return n === -1 ? { ...next, running: false, endsAt: null } : select(next, n);
   }
   return next;
-}
-
-export function isFinished(s: Session): boolean {
-  return s.items.every((it) => it.done);
 }
 
 export type SessionEvent =
@@ -163,7 +177,7 @@ export function advance(s: Session, settings: Settings): { session: Session; eve
   const items = s.items.map((it, i) => (i === s.current ? { ...it, done: true } : it));
   const n = nextPending(items, s.current);
   if (n === -1) {
-    return { session: { ...s, items, running: false, endsAt: null, remainingMs: 0 }, event: 'finished' };
+    return { session: { ...s, items, running: false, endsAt: null, remainingMs: 0, finishedAt: at }, event: 'finished' };
   }
 
   const nextItem = items[n]!;

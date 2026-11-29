@@ -52,7 +52,7 @@ export default function SessionPage() {
   const settings = useStore((s) => s.settings);
   const { setSession, updateSettings, finishSession } = useStore.getState();
   const navigate = useNavigate();
-  const now = useNow(true);
+  const now = useNow(session !== null && !engine.isFinished(session));
   const [confirmEnd, setConfirmEnd] = useState(false);
 
   if (!session) return <Navigate to="/" replace />;
@@ -102,7 +102,7 @@ export default function SessionPage() {
               {session.name || 'Séance'}
             </p>
             <p className="num text-[13px] text-ink-2">
-              {doneCount}/{session.items.length} · {clock(now - session.startedAt)}
+              {doneCount}/{session.items.length} · {clock(engine.elapsedMs(session, now))}
             </p>
           </div>
           <Button
@@ -129,7 +129,7 @@ export default function SessionPage() {
           </span>
           <p className="mt-4 font-display text-[24px] font-black tracking-[-0.03em]">Séance terminée</p>
           <p className="num mt-1 text-[15px] text-ink-2">
-            {session.items.length} exercices · {clock(now - session.startedAt)}
+            {session.items.length} exercices · {clock(engine.elapsedMs(session, now))}
           </p>
           <Button variant="success" className="mt-6 min-w-[200px]" onClick={end}>
             Terminer

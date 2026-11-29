@@ -54,6 +54,9 @@ interface State {
   createRoutine: () => string;
   updateRoutine: (id: string, patch: Partial<Omit<Routine, 'id'>>) => void;
   deleteRoutine: (id: string) => void;
+  /** Copie placee juste sous l'originale. Renvoie l'id de la copie. */
+  duplicateRoutine: (id: string) => string | null;
+  moveRoutine: (id: string, direction: -1 | 1) => void;
   addItems: (routineId: string, exerciseIds: string[]) => void;
   updateItem: (routineId: string, itemId: string, patch: Partial<Omit<RoutineItem, 'id'>>) => void;
   removeItem: (routineId: string, itemId: string) => void;
@@ -103,6 +106,30 @@ export const useStore = create<State>()(
         set((s) => ({ routines: s.routines.map((r) => (r.id === id ? { ...r, ...patch } : r)) })),
 
       deleteRoutine: (id) => set((s) => ({ routines: s.routines.filter((r) => r.id !== id) })),
+
+      duplicateRoutine: (id) => {
+        const { routines } = get();
+        const i = routines.findIndex((r) => r.id === id);
+        const source = routines[i];
+        if (!source) return null;
+        const copy: Routine = {
+          id: uid(),
+          name: `${source.name || 'Séance'} (copie)`,
+          items: source.items.map((it) => ({ ...it, id: uid() })),
+        };
+        set({ routines: [...routines.slice(0, i + 1), copy, ...routines.slice(i + 1)] });
+        return copy.id;
+      },
+
+      moveRoutine: (id, direction) =>
+        set((s) => {
+          const i = s.routines.findIndex((r) => r.id === id);
+          const j = i + direction;
+          if (i < 0 || j < 0 || j >= s.routines.length) return s;
+          const routines = [...s.routines];
+          [routines[i], routines[j]] = [routines[j]!, routines[i]!];
+          return { routines };
+        }),
 
       addItems: (routineId, exerciseIds) => {
         const { exercises } = get();

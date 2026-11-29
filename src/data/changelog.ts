@@ -10,6 +10,11 @@ import type { ChangelogEntry } from '@/lib/whatsNew';
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-11-29-menu-seance',
+    title: 'Les trois points d’une séance',
+    body: 'À côté de « Lancer » : modifier, dupliquer, partager, changer de place ou supprimer une séance.',
+  },
+  {
     id: '2026-11-29-partage',
     title: 'Partage tes séances',
     body: 'Envoie tes séances à un ami dans un fichier, il les importe dans son StretchTrack. En bas de l’onglet Séances.',

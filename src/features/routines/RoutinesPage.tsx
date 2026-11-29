@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Download, ListChecks, Plus, Share } from 'lucide-react';
+import { Download, ListChecks, MoreHorizontal, Plus, Share } from 'lucide-react';
 import { useStore } from '@/store/store';
 import { estimateSec } from '@/lib/session';
 import { Button, EmptyState, PageTitle } from '@/ui/primitives';
 import { useLaunch } from '@/features/session/useLaunch';
 import ShareSheet from '@/features/share/ShareSheet';
 import ImportSheet from '@/features/share/ImportSheet';
+import RoutineMenu from './RoutineMenu';
 import type { Exercise, Routine } from '@/types';
 
 /** Duree estimee d'un modele, a partir des exercices de la bibliotheque. */
@@ -34,7 +35,9 @@ export default function RoutinesPage() {
   const createRoutine = useStore((s) => s.createRoutine);
   const navigate = useNavigate();
   const { launch, sheet } = useLaunch();
-  const [sharing, setSharing] = useState(false);
+  /** Seances a partager : vide = choix parmi toutes, sinon celle du menu. */
+  const [sharing, setSharing] = useState<string[] | null>(null);
+  const [menuFor, setMenuFor] = useState<Routine | null>(null);
   const [importing, setImporting] = useState(false);
   const canShare = routines.some((r) => r.items.length > 0);
 
@@ -68,7 +71,7 @@ export default function RoutinesPage() {
               const last = lastDone(routine.lastDoneAt);
               return (
                 <li key={routine.id}>
-                  <div className="card flex items-center gap-3 p-3">
+                  <div className="card flex items-center gap-2 p-3">
                     <button
                       type="button"
                       onClick={() => navigate(`/seances/${routine.id}`)}
@@ -89,6 +92,14 @@ export default function RoutinesPage() {
                     >
                       Lancer
                     </Button>
+                    <button
+                      type="button"
+                      onClick={() => setMenuFor(routine)}
+                      aria-label={`Options de ${routine.name || 'la séance'}`}
+                      className="pressable -mr-1 flex h-11 w-9 shrink-0 items-center justify-center rounded-lg text-ink-3 active:bg-alt"
+                    >
+                      <MoreHorizontal size={20} strokeWidth={2.4} />
+                    </button>
                   </div>
                 </li>
               );
@@ -99,7 +110,7 @@ export default function RoutinesPage() {
         {/* Echange avec un ami, par fichier : pas de compte, pas de serveur. */}
         <div className="mt-6 flex gap-2">
           {canShare && (
-            <Button variant="tinted" className="flex-1" onClick={() => setSharing(true)}>
+            <Button variant="tinted" className="flex-1" onClick={() => setSharing([])}>
               <Share size={17} strokeWidth={2.3} />
               Partager
             </Button>
@@ -110,7 +121,8 @@ export default function RoutinesPage() {
           </Button>
         </div>
       </div>
-      <ShareSheet open={sharing} initialIds={[]} onClose={() => setSharing(false)} />
+      <ShareSheet open={sharing !== null} initialIds={sharing ?? []} onClose={() => setSharing(null)} />
+      <RoutineMenu routine={menuFor} onClose={() => setMenuFor(null)} onShare={(r) => setSharing([r.id])} />
       <ImportSheet open={importing} onClose={() => setImporting(false)} />
       {sheet}
     </div>

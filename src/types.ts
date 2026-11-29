@@ -1,16 +1,29 @@
 import type { ChimeId } from '@/lib/restChime';
 
 export type CategoryId =
+  // Haut du corps
   | 'nuque'
   | 'epaules'
-  | 'bras'
   | 'pectoraux'
+  | 'bras'
+  | 'poignets'
+  // Tronc
   | 'dos'
+  | 'lombaires'
+  | 'abdos'
+  // Bas du corps
   | 'hanches'
+  | 'adducteurs'
   | 'fessiers'
   | 'ischios'
   | 'quadriceps'
-  | 'mollets';
+  | 'mollets'
+  | 'chevilles'
+  // Tout le corps
+  | 'corps-entier'
+  | 'mobilite'
+  | 'activation'
+  | 'respiration';
 
 /** Un etirement de la bibliotheque. */
 export interface Exercise {
@@ -51,6 +64,8 @@ export interface Settings {
   /** A la fin d'un exercice, le suivant demarre seul. */
   autoNext: boolean;
   keepAwake: boolean;
+  /** iPhone : les sons passent meme bouton silence active (coupe la musique a cote). */
+  ignoreSilentSwitch: boolean;
 }
 
 /** Copie figee d'un exercice au lancement : modifier la seance ne casse pas celle en cours. */

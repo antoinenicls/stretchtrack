@@ -1,13 +1,71 @@
+import { useState, type ReactNode } from 'react';
+import { Info } from 'lucide-react';
 import { useStore } from '@/store/store';
 import { CHIMES } from '@/lib/restChime';
 import { preview } from '@/lib/feedback';
-import { Card, PageTitle, Stepper, Toggle, cx, formatSec } from '@/ui/primitives';
+import { canVibrate, isIOS, platform } from '@/lib/platform';
+import { Button, Card, PageTitle, Sheet, Stepper, Toggle, cx, formatSec } from '@/ui/primitives';
 
-const canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+const DEVICE = platform === 'ipad' ? 'iPad' : 'iPhone';
+
+/** Pourquoi la vibration marche ou non, selon l'appareil qui affiche la page. */
+function vibrationInfo(): { hint?: string; title: string; body: ReactNode } {
+  if (isIOS) {
+    return {
+      hint: `Non disponible sur ${DEVICE}`,
+      title: `Pas de vibration sur ${DEVICE}`,
+      body: (
+        <>
+          <p>
+            Apple ne laisse pas les sites et les apps web faire vibrer l’{DEVICE}. Ce n’est pas un réglage de ton
+            téléphone ni un bug de StretchTrack : la fonction n’existe tout simplement pas dans Safari, ni dans les
+            autres navigateurs sur iOS.
+          </p>
+          <p>
+            Pour être prévenu à la fin d’un maintien, garde le <strong>son</strong> activé. Avec « Même en mode
+            silencieux », tu l’entends aussi quand le bouton silence de l’{DEVICE} est enclenché.
+          </p>
+        </>
+      ),
+    };
+  }
+  if (canVibrate) {
+    return {
+      title: 'Vibration',
+      body: (
+        <>
+          <p>Ton téléphone vibre à la fin de chaque maintien (deux pulsations) et de chaque pause (une pulsation).</p>
+          {platform === 'android' && (
+            <p>
+              Si rien ne vibre, vérifie que les vibrations sont activées dans les réglages Android (Sons et vibrations)
+              et que le mode économie d’énergie ne les coupe pas.
+            </p>
+          )}
+        </>
+      ),
+    };
+  }
+  return {
+    hint: 'Non disponible sur ce navigateur',
+    title: 'Pas de vibration ici',
+    body: (
+      <>
+        <p>
+          Ce navigateur ne permet pas aux sites de faire vibrer l’appareil. C’est le cas des ordinateurs et de certains
+          navigateurs.
+        </p>
+        <p>Sur un téléphone Android, avec Chrome, la vibration fonctionne. En attendant, garde le son activé.</p>
+      </>
+    ),
+  };
+}
 
 export default function SettingsPage() {
   const settings = useStore((s) => s.settings);
   const update = useStore((s) => s.updateSettings);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const vibration = vibrationInfo();
+  const ignoreSilent = isIOS && settings.ignoreSilentSwitch;
 
   return (
     <div className="pb-8">
@@ -27,7 +85,7 @@ export default function SettingsPage() {
                       type="button"
                       onClick={() => {
                         update({ chimeId: chime.id });
-                        preview(chime.id);
+                        preview(chime.id, ignoreSilent);
                       }}
                       aria-pressed={settings.chimeId === chime.id}
                       className={cx(
@@ -41,6 +99,14 @@ export default function SettingsPage() {
                 </div>
               </div>
             )}
+            {settings.sound && isIOS && (
+              <Toggle
+                label="Même en mode silencieux"
+                hint={`Le son passe même bouton silence de l’${DEVICE} enclenché. La musique d’une autre app se met en pause pendant la séance.`}
+                checked={settings.ignoreSilentSwitch}
+                onChange={(ignoreSilentSwitch) => update({ ignoreSilentSwitch })}
+              />
+            )}
             {settings.sound && (
               <Toggle
                 label="Bips de décompte"
@@ -51,10 +117,20 @@ export default function SettingsPage() {
             )}
             <Toggle
               label="Vibration"
-              hint={canVibrate ? undefined : 'Non disponible sur cet appareil'}
-              checked={settings.vibration}
-              onChange={(vibration) => update({ vibration })}
-            />
+              hint={vibration.hint}
+              checked={canVibrate && settings.vibration}
+              disabled={!canVibrate}
+              onChange={(v) => update({ vibration: v })}
+            >
+              <button
+                type="button"
+                onClick={() => setInfoOpen(true)}
+                aria-label="Pourquoi ?"
+                className="pressable -mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-accent"
+              >
+                <Info size={22} strokeWidth={2.2} />
+              </button>
+            </Toggle>
           </Card>
         </section>
 
@@ -72,6 +148,7 @@ export default function SettingsPage() {
                 min={0}
                 max={60}
                 format={(v) => (v === 0 ? 'Aucune' : formatSec(v))}
+                unit="s"
                 onChange={(transitionSec) => update({ transitionSec })}
               />
             </div>
@@ -90,6 +167,15 @@ export default function SettingsPage() {
           </Card>
         </section>
       </div>
+
+      <Sheet open={infoOpen} onClose={() => setInfoOpen(false)} title={vibration.title}>
+        <div className="space-y-3 pb-2 text-[15px] leading-relaxed text-ink-2 [&_strong]:text-ink">
+          {vibration.body}
+          <Button variant="secondary" full className="mt-2" onClick={() => setInfoOpen(false)}>
+            Compris
+          </Button>
+        </div>
+      </Sheet>
     </div>
   );
 }

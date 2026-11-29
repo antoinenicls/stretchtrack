@@ -7,7 +7,7 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { SEED_EXERCISES, SEED_ROUTINES } from '@/data/catalog';
+import { FALLBACK_CATEGORY, RECATEGORIZED, SEED_EXERCISES, SEED_ROUTINES, isCategory } from '@/data/catalog';
 import * as engine from '@/lib/session';
 import type { Exercise, Routine, RoutineItem, Session, Settings } from '@/types';
 
@@ -19,7 +19,21 @@ export const DEFAULT_SETTINGS: Settings = {
   transitionSec: 5,
   autoNext: false,
   keepAwake: true,
+  ignoreSilentSwitch: true,
 };
+
+/**
+ * v1 -> v2 : nouvelles categories. Les exercices d'origine passent dans leur
+ * nouvelle zone (sauf si l'utilisateur les avait deja deplaces), et une zone
+ * inconnue tombe dans « Corps entier » plutot que de disparaitre des listes.
+ */
+export function migrateExercises(exercises: Exercise[]): Exercise[] {
+  return exercises.map((e) => {
+    const moved = RECATEGORIZED.find((r) => r.id === e.id && r.from === e.category);
+    if (moved) return { ...e, category: moved.to };
+    return isCategory(e.category) ? e : { ...e, category: FALLBACK_CATEGORY };
+  });
+}
 
 export function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -140,7 +154,12 @@ export const useStore = create<State>()(
     }),
     {
       name: 'stretchtrack',
-      version: 1,
+      version: 2,
+      migrate: (persisted, version) => {
+        const p = (persisted ?? {}) as Partial<State>;
+        if (version < 2 && Array.isArray(p.exercises)) p.exercises = migrateExercises(p.exercises);
+        return p as State;
+      },
       // Un reglage ajoute plus tard prend sa valeur par defaut.
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<State>;

@@ -3,7 +3,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { CATEGORIES } from '@/data/catalog';
+import { CATEGORIES, FAMILIES } from '@/data/catalog';
 import { uid, useStore } from '@/store/store';
 import { Button, Chip, Sheet, Stepper, Toggle, formatSec } from '@/ui/primitives';
 import { useAutoGrow } from '@/ui/useAutoGrow';
@@ -81,12 +81,19 @@ export default function ExerciseSheet({
         />
 
         <div>
-          <p className="mb-2 text-[13px] font-semibold text-ink-2">Zone</p>
-          <div className="flex flex-wrap gap-2">
-            {CATEGORIES.map((c) => (
-              <Chip key={c.id} active={category === c.id} onClick={() => setCategory(c.id)}>
-                {c.label}
-              </Chip>
+          <p className="mb-2 text-[13px] font-semibold text-ink-2">Catégorie</p>
+          <div className="space-y-3">
+            {FAMILIES.map((f) => (
+              <div key={f.id}>
+                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[1.2px] text-ink-3">{f.label}</p>
+                <div className="flex flex-wrap gap-2">
+                  {CATEGORIES.filter((c) => c.family === f.id).map((c) => (
+                    <Chip key={c.id} active={category === c.id} onClick={() => setCategory(c.id)}>
+                      {c.label}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         </div>
@@ -94,7 +101,7 @@ export default function ExerciseSheet({
         <div className="card divide-y divide-line">
           <div className="flex min-h-[56px] items-center gap-3 px-4 py-2">
             <span className="min-w-0 flex-1 text-[15px] font-semibold">Durée</span>
-            <Stepper label="Durée" value={holdSec} step={5} min={5} max={600} format={formatSec} onChange={setHoldSec} />
+            <Stepper label="Durée" value={holdSec} step={5} min={5} max={600} format={formatSec} unit="s" onChange={setHoldSec} />
           </div>
           <Toggle label="Chaque côté" hint="Gauche puis droite" checked={bothSides} onChange={setBothSides} />
         </div>

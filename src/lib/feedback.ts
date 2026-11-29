@@ -9,9 +9,105 @@
  *
  * Limites connues : `navigator.vibrate` n'existe pas sur iPhone, et iOS
  * suspend l'audio quand on quitte l'app.
+ *
+ * BOUTON SILENCE DE L'IPHONE. Par defaut, Safari range le Web Audio dans la
+ * categorie « ambiante » d'iOS, celle que le bouton silence coupe. Pour passer
+ * outre, il faut se declarer comme un lecteur (« playback ») : c'est ce que
+ * fait une app de musique. Contrepartie imposee par iOS : un lecteur ne se
+ * melange pas aux autres, la musique d'une autre app se met donc en pause.
+ * C'est pour ca qu'on ne le demande que pendant une seance, et que c'est un
+ * reglage.
  */
 
 import { chimeDurationSec, restChimeSample, type ChimeId } from './restChime';
+import { isIOS } from './platform';
+
+/* -------------------------------------------------------------------------- */
+/* Bouton silence (iPhone)                                                     */
+/* -------------------------------------------------------------------------- */
+
+type AudioSessionType = 'auto' | 'playback' | 'transient' | 'transient-solo' | 'ambient' | 'play-and-record';
+
+/** API Audio Session de Safari (iOS 16.4+). Pas encore dans les types du DOM. */
+function audioSession(): { type: AudioSessionType } | undefined {
+  if (typeof navigator === 'undefined') return undefined;
+  return (navigator as unknown as { audioSession?: { type: AudioSessionType } }).audioSession;
+}
+
+/** Reglage actif et seance en cours. */
+let silentWanted = false;
+/** Ecoute d'une sonnerie dans les reglages : elle doit sonner comme en seance. */
+let previewing: number | null = null;
+let silentEl: HTMLAudioElement | null = null;
+
+function bypassSilent(): boolean {
+  return silentWanted || previewing !== null;
+}
+
+/** Un WAV muet d'une demi-seconde, fabrique sur place (aucun fichier a charger). */
+function silentWavUrl(): string {
+  const rate = 8000;
+  const frames = rate / 2;
+  const bytes = new Uint8Array(44 + frames);
+  const view = new DataView(bytes.buffer);
+  const ascii = (o: number, t: string) => [...t].forEach((ch, i) => view.setUint8(o + i, ch.charCodeAt(0)));
+  ascii(0, 'RIFF');
+  view.setUint32(4, 36 + frames, true);
+  ascii(8, 'WAVE');
+  ascii(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true); // 8 bits : le silence vaut 128
+  ascii(36, 'data');
+  view.setUint32(40, frames, true);
+  bytes.fill(128, 44);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return `data:audio/wav;base64,${btoa(bin)}`;
+}
+
+/**
+ * Applique la categorie voulue. Sur iOS recent, l'API Audio Session suffit.
+ * Sur les iOS plus anciens (avant 16.4), le seul levier est de faire jouer un
+ * element <audio> : Safari bascule alors toute la page en lecteur, Web Audio
+ * compris. On lui fait jouer du silence en boucle. A appeler depuis un geste
+ * quand on l'allume : iOS refuse une lecture qui n'en vient pas.
+ */
+function applySilentMode(): boolean {
+  const want = bypassSilent();
+  const session = audioSession();
+  if (session) {
+    const type: AudioSessionType = want ? 'playback' : 'auto';
+    if (session.type === type) return false;
+    try {
+      session.type = type;
+      return true;
+    } catch {
+      /* navigateur qui refuse : on garde le comportement par defaut */
+      return false;
+    }
+  }
+  if (!isIOS) return false;
+  if (want) {
+    silentEl ??= Object.assign(new Audio(silentWavUrl()), { loop: true });
+    silentEl.setAttribute('playsinline', '');
+    if (silentEl.paused) void silentEl.play().catch(() => undefined);
+  } else {
+    silentEl?.pause();
+  }
+  return false;
+}
+
+/** Branche ou debranche le passage outre le bouton silence. */
+export function setSilentBypass(on: boolean): void {
+  if (silentWanted === on) return;
+  silentWanted = on;
+  applySilentMode();
+}
 
 let ctx: AudioContext | null = null;
 
@@ -22,6 +118,9 @@ function getCtx(create: boolean): AudioContext | null {
   const Ctor =
     window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctor) return null;
+  // La categorie se pose AVANT de creer le contexte : c'est a sa creation
+  // qu'iOS ouvre la session audio.
+  applySilentMode();
   ctx = new Ctor();
   return ctx;
 }
@@ -29,6 +128,15 @@ function getCtx(create: boolean): AudioContext | null {
 async function wake(create = false): Promise<AudioContext | null> {
   const c = getCtx(create);
   if (!c) return null;
+  // Categorie changee sur un contexte deja lance : iOS ne l'applique qu'a la
+  // prochaine ouverture de la session audio. Un arret-relance la provoque.
+  if (applySilentMode() && c.state === 'running') {
+    try {
+      await c.suspend();
+    } catch {
+      /* rien */
+    }
+  }
   if (c.state !== 'running') {
     try {
       await c.resume();
@@ -194,12 +302,22 @@ export function tap(): void {
   navigator.vibrate?.(12);
 }
 
-/** Ecoute d'une sonnerie depuis les reglages. */
-export function preview(id: ChimeId): void {
-  const c = getCtx(true);
-  if (!c) return;
-  if (c.state !== 'running') void c.resume().catch(() => undefined);
-  playChime(c, c.currentTime, id);
+/**
+ * Ecoute d'une sonnerie depuis les reglages. Avec `ignoreSilent`, elle passe
+ * le bouton silence le temps de sonner, pour qu'on entende ce qu'on aura en
+ * seance.
+ */
+export function preview(id: ChimeId, ignoreSilent = false): void {
+  if (ignoreSilent) {
+    if (previewing !== null) window.clearTimeout(previewing);
+    previewing = window.setTimeout(() => {
+      previewing = null;
+      applySilentMode();
+    }, (chimeDurationSec(id) + 0.5) * 1000);
+  }
+  void wake(true).then((c) => {
+    if (c) playChime(c, c.currentTime, id);
+  });
 }
 
 /* -------------------------------------------------------------------------- */

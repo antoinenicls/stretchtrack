@@ -3,12 +3,12 @@
  * fil de l'eau, il n'y a pas de bouton « Enregistrer » a oublier.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowDown, ArrowUp, ChevronLeft, Plus, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/store';
 import { categoryLabel } from '@/data/catalog';
-import { Button, EmptyState, Sheet, Stepper, formatSec } from '@/ui/primitives';
+import { Button, EmptyState, Sheet, Stepper, cx, formatSec } from '@/ui/primitives';
 import ExerciseNote from '@/ui/ExerciseNote';
 import ExercisePicker from '@/features/exercises/ExercisePicker';
 import { useLaunch } from '@/features/session/useLaunch';
@@ -28,6 +28,16 @@ export default function RoutineEditorPage() {
 
   const [picking, setPicking] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  /**
+   * Exercice dont la corbeille attend un second appui. Le premier la passe au
+   * rouge, le second supprime ; sans second appui, elle se desarme seule.
+   */
+  const [armed, setArmed] = useState<string | null>(null);
+  useEffect(() => {
+    if (!armed) return;
+    const timer = window.setTimeout(() => setArmed(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [armed]);
 
   if (!routine) return <Navigate to="/" replace />;
 
@@ -108,11 +118,22 @@ export default function RoutineEditorPage() {
                   </button>
                   <button
                     type="button"
-                    aria-label={`Retirer ${exercise.name}`}
-                    onClick={() => removeItem(routine.id, item.id)}
-                    className="pressable flex h-10 w-9 items-center justify-center text-red-500"
+                    aria-label={armed === item.id ? `Confirmer : retirer ${exercise.name}` : `Retirer ${exercise.name}`}
+                    onClick={() => {
+                      if (armed === item.id) {
+                        setArmed(null);
+                        removeItem(routine.id, item.id);
+                      } else {
+                        setArmed(item.id);
+                      }
+                    }}
+                    className={cx(
+                      'pressable ml-0.5 flex h-10 items-center justify-center gap-1 rounded-xl transition-all duration-200',
+                      armed === item.id ? 'bg-red-500 px-2.5 text-white' : 'w-9 text-red-500',
+                    )}
                   >
                     <Trash2 size={18} strokeWidth={2.2} />
+                    {armed === item.id && <span className="font-display text-[13px] font-bold">Retirer</span>}
                   </button>
                 </div>
               </div>
@@ -127,6 +148,7 @@ export default function RoutineEditorPage() {
                     min={5}
                     max={600}
                     format={formatSec}
+                    unit="s"
                     onChange={(holdSec) => updateItem(routine.id, item.id, { holdSec })}
                   />
                 </div>

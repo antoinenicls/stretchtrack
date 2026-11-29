@@ -60,7 +60,8 @@ export default function ExerciseBrowser({
           <Chip active={category === null} onClick={() => setCategory(null)}>
             Tout
           </Chip>
-          {CATEGORIES.map((c) => (
+          {/* Seulement les zones qui ont des exercices : 19 puces, ca ne se parcourt plus. */}
+          {CATEGORIES.filter((c) => c.id === category || exercises.some((e) => e.category === c.id)).map((c) => (
             <Chip key={c.id} active={category === c.id} onClick={() => setCategory(category === c.id ? null : c.id)}>
               {c.label}
             </Chip>

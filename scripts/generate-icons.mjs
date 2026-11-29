@@ -73,7 +73,6 @@ function encodePng(rgba, size) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* -------------------------------------------------------------------------- */
 /* Dessin                                                                      */
 /* -------------------------------------------------------------------------- */
 
@@ -107,49 +106,105 @@ function roundRect(x, y, w, h, r) {
   };
 }
 
+/* -------------------------------------------------------------------------- */
+/* Le motif                                                                    */
+/* -------------------------------------------------------------------------- */
+
 /**
- * Le motif, sur une grille de 64 (identique au favicon.svg) : un chrono, anneau
- * pale et arc plein aux trois quarts, bouton au sommet.
+ * Une silhouette en etirement lateral, sur une grille de 64 (memes traces que
+ * favicon.svg) : jambes ecartees, buste et bras tendus en un seul arc
+ * au-dessus de la tete. Lisible meme en 29 px dans les reglages d'iOS.
+ *
+ * Chaque trait est une ligne epaisse a bouts ronds ; les courbes sont des
+ * Beziers quadratiques decoupees en petits segments.
  */
-function drawIcon(size, maskable) {
+export const FIGURE = {
+  stroke: 6,
+  head: { cx: 26, cy: 24.5, r: 5.5 },
+  // [depart, controle, arrivee] : meme ecriture que le « Q » du SVG. Une
+  // droite est une courbe dont le controle est au milieu.
+  curves: [
+    // Buste et bras tendus d'un seul arc, des hanches jusqu'aux mains.
+    [[37.5, 36.5], [47.5, 10.5], [17.5, 10.5]],
+    [[37.5, 36.5], [32.5, 45], [27.5, 53.5]], // jambe gauche
+    [[37.5, 36.5], [42, 45], [46.5, 53.5]], // jambe droite
+  ],
+};
+
+function distToSegment(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+function quadPoints([p0, c, p2], n = 32) {
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, u = 1 - t;
+    pts.push([u * u * p0[0] + 2 * u * t * c[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * c[1] + t * t * p2[1]]);
+  }
+  return pts;
+}
+
+const SEGMENTS = FIGURE.curves.flatMap((curve) => {
+  const pts = quadPoints(curve);
+  return pts.slice(1).map((p, i) => [pts[i][0], pts[i][1], p[0], p[1]]);
+});
+
+function inFigure(gx, gy) {
+  const { head, stroke } = FIGURE;
+  if (Math.hypot(gx - head.cx, gy - head.cy) <= head.r) return true;
+  const half = stroke / 2;
+  for (const [ax, ay, bx, by] of SEGMENTS) {
+    if (gx < Math.min(ax, bx) - half || gx > Math.max(ax, bx) + half) continue;
+    if (gy < Math.min(ay, by) - half || gy > Math.max(ay, by) + half) continue;
+    if (distToSegment(gx, gy, ax, ay, bx, by) <= half) return true;
+  }
+  return false;
+}
+
+/**
+ * `bleed` : fond carre plein, sans coins arrondis. Pour l'icone masquable, et
+ * pour celle d'iOS : iOS arrondit lui-meme, et peint en NOIR les coins laisses
+ * transparents.
+ */
+function drawIcon(size, maskable, bleed = maskable) {
   const data = Buffer.alloc(size * size * 4);
   const u = size / 64;
+  // Version masquable : le motif tient dans les 80 % centraux (zone sure d'Android).
   const k = maskable ? 0.8 : 1;
   const off = maskable ? size * 0.1 : 0;
   const map = (v) => (v - off) / (u * k); // pixel -> grille
 
-  fill(size, data, maskable ? () => true : roundRect(0, 0, size, size, 14 * u), ACCENT);
-
-  const cx = 32, cy = 35, rOut = 20, rIn = 14, rMid = 17;
-  const ring = (px, py) => {
-    const d = Math.hypot(map(px) - cx, map(py) - cy);
-    return d <= rOut && d >= rIn;
-  };
-  // Angle depuis midi, sens horaire, en tours.
-  const turn = (px, py) => {
-    const a = Math.atan2(map(px) - cx, -(map(py) - cy));
-    return (a < 0 ? a + 2 * Math.PI : a) / (2 * Math.PI);
-  };
-  const end = 0.75;
-  const cap = (t) => (px, py) => {
-    const ex = cx + rMid * Math.sin(2 * Math.PI * t);
-    const ey = cy - rMid * Math.cos(2 * Math.PI * t);
-    return Math.hypot(map(px) - ex, map(py) - ey) <= 3;
-  };
-
-  fill(size, data, ring, WHITE, 0.35);
-  fill(size, data, (px, py) => (ring(px, py) && turn(px, py) <= end) || cap(0)(px, py) || cap(end)(px, py), WHITE);
-  fill(size, data, (px, py) => roundRect(28, 7, 8, 6, 2)(map(px), map(py)), WHITE);
+  fill(size, data, bleed ? () => true : roundRect(0, 0, size, size, 14 * u), ACCENT);
+  fill(size, data, (px, py) => inFigure(map(px), map(py)), WHITE);
   return data;
 }
 
+/** favicon.svg, ecrit depuis les memes traces : les deux ne peuvent pas diverger. */
+function faviconSvg() {
+  const { head, stroke, curves } = FIGURE;
+  const paths = curves
+    .map(([p0, c, p2]) => `M${p0[0]} ${p0[1]}Q${c[0]} ${c[1]} ${p2[0]} ${p2[1]}`)
+    .join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#0A84FF"/>
+  <!-- Silhouette en etirement lateral. Genere par scripts/generate-icons.mjs. -->
+  <circle cx="${head.cx}" cy="${head.cy}" r="${head.r}" fill="#fff"/>
+  <path d="${paths}" fill="none" stroke="#fff" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+`;
+}
+
 mkdirSync(PUBLIC_DIR, { recursive: true });
-for (const [file, size, maskable] of [
+writeFileSync(join(PUBLIC_DIR, 'favicon.svg'), faviconSvg());
+console.log('favicon.svg');
+for (const [file, size, maskable, bleed] of [
   ['pwa-192.png', 192, false],
   ['pwa-512.png', 512, false],
   ['pwa-512-maskable.png', 512, true],
-  ['apple-touch-icon.png', 180, false],
+  ['apple-touch-icon.png', 180, false, true],
 ]) {
-  writeFileSync(join(PUBLIC_DIR, file), encodePng(drawIcon(size, maskable), size));
+  writeFileSync(join(PUBLIC_DIR, file), encodePng(drawIcon(size, maskable, bleed), size));
   console.log(`${file} (${size}x${size})`);
 }

@@ -2,7 +2,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HashRouter } from 'react-router-dom';
 import App from './App';
-import { primeAudio } from './lib/feedback';
+import { primeAudio, setSilentBypass } from './lib/feedback';
+import { isIOS } from './lib/platform';
+import { useStore } from './store/store';
 import './styles/index.css';
 
 /**
@@ -20,6 +22,17 @@ window.addEventListener('resize', syncViewportHeight);
 window.addEventListener('orientationchange', syncViewportHeight);
 
 primeAudio();
+
+/**
+ * Sur iPhone, passer outre le bouton silence met en pause la musique d'une
+ * autre app : on ne le demande que pendant une seance, jamais a l'ouverture.
+ */
+if (isIOS) {
+  const sync = (s: ReturnType<typeof useStore.getState>) =>
+    setSilentBypass(s.session !== null && s.settings.sound && s.settings.ignoreSilentSwitch);
+  sync(useStore.getState());
+  useStore.subscribe(sync);
+}
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>

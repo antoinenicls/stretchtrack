@@ -321,27 +321,30 @@ export function Toggle({
   hint,
   checked,
   onChange,
+  disabled = false,
   children,
 }: {
   label: string;
   hint?: string;
   checked: boolean;
   onChange: (value: boolean) => void;
+  disabled?: boolean;
   children?: ReactNode;
 }) {
   const id = useId();
   return (
     <div className="flex min-h-[56px] items-center gap-3 px-4 py-3">
-      <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">
+      <label htmlFor={id} className={cx('min-w-0 flex-1', disabled ? 'cursor-default' : 'cursor-pointer')}>
         <span className="block text-[15px] font-semibold">{label}</span>
         {hint && <span className="mt-0.5 block text-[13px] leading-snug text-ink-2">{hint}</span>}
       </label>
       {children}
-      <label htmlFor={id} className="cursor-pointer">
+      <label htmlFor={id} className={cx(disabled ? 'cursor-default opacity-40' : 'cursor-pointer')}>
         <input
           id={id}
           type="checkbox"
           checked={checked}
+          disabled={disabled}
           onChange={(e) => onChange(e.currentTarget.checked)}
           aria-label={label}
           className="peer sr-only"
@@ -365,7 +368,11 @@ export function Toggle({
   );
 }
 
-/** Reglage d'un nombre au pouce : moins, valeur, plus. */
+/**
+ * Reglage d'un nombre au pouce : moins, valeur, plus. Un appui sur la valeur
+ * ouvre le clavier numerique pour la taper directement, sans enchainer les
+ * « + » (passer de 30 s a 2 min, c'etait dix-huit appuis).
+ */
 export function Stepper({
   value,
   onChange,
@@ -373,6 +380,7 @@ export function Stepper({
   min = 0,
   max = 999,
   format = (v: number) => String(v),
+  unit,
   label,
 }: {
   value: number;
@@ -381,8 +389,19 @@ export function Stepper({
   min?: number;
   max?: number;
   format?: (v: number) => string;
+  /** Unite affichee a cote du champ quand on tape la valeur (« s »). */
+  unit?: string;
   label: string;
 }) {
+  const [draft, setDraft] = useState<string | null>(null);
+
+  const commit = () => {
+    if (draft === null) return;
+    const n = parseInt(draft.replace(/\D/g, ''), 10);
+    if (Number.isFinite(n)) onChange(Math.min(max, Math.max(min, n)));
+    setDraft(null);
+  };
+
   const btn =
     'pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-alt text-ink-2 active:bg-line-2 disabled:opacity-35';
   return (
@@ -396,7 +415,40 @@ export function Stepper({
       >
         <Minus size={18} strokeWidth={2.6} />
       </button>
-      <span className="num min-w-[52px] text-center font-display text-[17px] font-extrabold">{format(value)}</span>
+      {draft === null ? (
+        <button
+          type="button"
+          onClick={() => setDraft(String(value))}
+          aria-label={`${label} : ${format(value)}, toucher pour saisir`}
+          className="num min-h-[40px] min-w-[52px] rounded-lg px-1 text-center font-display text-[17px] font-extrabold underline decoration-black/15 decoration-dotted underline-offset-4 active:bg-alt"
+        >
+          {format(value)}
+        </button>
+      ) : (
+        <span className="flex min-w-[52px] items-baseline justify-center gap-0.5">
+          {/* autoFocus : le focus doit tomber dans le meme geste que l'appui,
+              sinon iOS n'ouvre pas le clavier. */}
+          <input
+            autoFocus
+            onFocus={(e) => e.currentTarget.select()}
+            value={draft}
+            onChange={(e) => setDraft(e.currentTarget.value.replace(/\D/g, '').slice(0, 4))}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+              if (e.key === 'Escape') setDraft(null);
+            }}
+            inputMode="numeric"
+            pattern="[0-9]*"
+            enterKeyHint="done"
+            aria-label={`${label}${unit ? ` en ${unit === 's' ? 'secondes' : unit}` : ''}`}
+            className="num h-10 w-[56px] rounded-lg bg-accent-soft text-center font-display font-extrabold text-ink outline-none ring-2 ring-accent"
+            // 17 px : sous 16, Safari zoome sur le champ a la saisie.
+            style={{ fontSize: 17 }}
+          />
+          {unit && <span className="text-[13px] font-semibold text-ink-2">{unit}</span>}
+        </span>
+      )}
       <button
         type="button"
         className={btn}

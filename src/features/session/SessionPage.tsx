@@ -9,6 +9,7 @@ import { Check, ChevronLeft, Pause, Play, RotateCcw, SkipForward, Vibrate, Vibra
 import { useStore } from '@/store/store';
 import * as engine from '@/lib/session';
 import { tap } from '@/lib/feedback';
+import { canVibrate } from '@/lib/platform';
 import { Button, Sheet, cx } from '@/ui/primitives';
 import type { Session, SessionItem } from '@/types';
 
@@ -238,13 +239,16 @@ export default function SessionPage() {
               iconOff={<VolumeX size={16} strokeWidth={2.4} />}
               label="Son"
             />
-            <QuickToggle
-              on={settings.vibration}
-              onClick={() => updateSettings({ vibration: !settings.vibration })}
-              iconOn={<Vibrate size={16} strokeWidth={2.4} />}
-              iconOff={<VibrateOff size={16} strokeWidth={2.4} />}
-              label="Vibration"
-            />
+            {/* Sur iPhone la vibration n'existe pas : un bouton qui ne fait rien tromperait. */}
+            {canVibrate && (
+              <QuickToggle
+                on={settings.vibration}
+                onClick={() => updateSettings({ vibration: !settings.vibration })}
+                iconOn={<Vibrate size={16} strokeWidth={2.4} />}
+                iconOff={<VibrateOff size={16} strokeWidth={2.4} />}
+                label="Vibration"
+              />
+            )}
           </div>
         </section>
       )}

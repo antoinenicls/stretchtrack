@@ -10,6 +10,11 @@ import type { ChangelogEntry } from '@/lib/whatsNew';
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-11-29-partage',
+    title: 'Partage tes séances',
+    body: 'Envoie tes séances à un ami dans un fichier, il les importe dans son StretchTrack. En bas de l’onglet Séances.',
+  },
+  {
     id: '2026-11-29-categories',
     title: 'Des catégories pour tout ranger',
     body: '19 catégories en 4 familles, dont Activation, Mobilité et Respiration pour ce qui n’est pas un muscle.',

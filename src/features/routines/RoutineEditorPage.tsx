@@ -5,13 +5,14 @@
 
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, ChevronLeft, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, Plus, Share, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/store';
 import { categoryLabel } from '@/data/catalog';
 import { Button, EmptyState, Sheet, Stepper, cx, formatSec } from '@/ui/primitives';
 import ExerciseNote from '@/ui/ExerciseNote';
 import ExercisePicker from '@/features/exercises/ExercisePicker';
 import { useLaunch } from '@/features/session/useLaunch';
+import ShareSheet from '@/features/share/ShareSheet';
 import { routineEstimate } from './RoutinesPage';
 
 export default function RoutineEditorPage() {
@@ -28,6 +29,7 @@ export default function RoutineEditorPage() {
 
   const [picking, setPicking] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [sharing, setSharing] = useState(false);
   /**
    * Exercice dont la corbeille attend un second appui. Le premier la passe au
    * rouge, le second supprime ; sans second appui, elle se desarme seule.
@@ -187,6 +189,13 @@ export default function RoutineEditorPage() {
           </Button>
         )}
 
+        {routine.items.length > 0 && (
+          <Button variant="tinted" full onClick={() => setSharing(true)}>
+            <Share size={17} strokeWidth={2.3} />
+            Partager cette séance
+          </Button>
+        )}
+
         <Button variant="danger" full onClick={() => setConfirmDelete(true)}>
           Supprimer la séance
         </Button>
@@ -211,6 +220,7 @@ export default function RoutineEditorPage() {
           </Button>
         </div>
       </Sheet>
+      <ShareSheet open={sharing} initialIds={[routine.id]} onClose={() => setSharing(false)} />
       {sheet}
     </div>
   );

@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ListChecks, Plus } from 'lucide-react';
+import { Download, ListChecks, Plus, Share } from 'lucide-react';
 import { useStore } from '@/store/store';
 import { estimateSec } from '@/lib/session';
 import { Button, EmptyState, PageTitle } from '@/ui/primitives';
 import { useLaunch } from '@/features/session/useLaunch';
+import ShareSheet from '@/features/share/ShareSheet';
+import ImportSheet from '@/features/share/ImportSheet';
 import type { Exercise, Routine } from '@/types';
 
 /** Duree estimee d'un modele, a partir des exercices de la bibliotheque. */
@@ -31,6 +34,9 @@ export default function RoutinesPage() {
   const createRoutine = useStore((s) => s.createRoutine);
   const navigate = useNavigate();
   const { launch, sheet } = useLaunch();
+  const [sharing, setSharing] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const canShare = routines.some((r) => r.items.length > 0);
 
   const create = () => navigate(`/seances/${createRoutine()}?nouvelle=1`);
 
@@ -89,7 +95,23 @@ export default function RoutinesPage() {
             })}
           </ul>
         )}
+
+        {/* Echange avec un ami, par fichier : pas de compte, pas de serveur. */}
+        <div className="mt-6 flex gap-2">
+          {canShare && (
+            <Button variant="tinted" className="flex-1" onClick={() => setSharing(true)}>
+              <Share size={17} strokeWidth={2.3} />
+              Partager
+            </Button>
+          )}
+          <Button variant="tinted" className="flex-1" onClick={() => setImporting(true)}>
+            <Download size={17} strokeWidth={2.3} />
+            Importer
+          </Button>
+        </div>
       </div>
+      <ShareSheet open={sharing} initialIds={[]} onClose={() => setSharing(false)} />
+      <ImportSheet open={importing} onClose={() => setImporting(false)} />
       {sheet}
     </div>
   );

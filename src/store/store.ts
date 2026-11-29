@@ -65,6 +65,8 @@ interface State {
   /** Termine la seance et note la date sur son modele. */
   finishSession: () => void;
   markWhatsNewSeen: () => void;
+  /** Ajoute des seances recues (et les exercices qui manquaient). Ne remplace rien. */
+  importProgram: (exercises: Exercise[], routines: Routine[]) => void;
 }
 
 export const useStore = create<State>()(
@@ -145,6 +147,9 @@ export const useStore = create<State>()(
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
 
       setSession: (session) => set({ session }),
+
+      importProgram: (exercises, routines) =>
+        set((s) => ({ exercises: [...s.exercises, ...exercises], routines: [...s.routines, ...routines] })),
 
       markWhatsNewSeen: () =>
         set((s) => ({ whatsNewSeen: [...new Set([...s.whatsNewSeen, ...CHANGELOG.map((e) => e.id)])] })),

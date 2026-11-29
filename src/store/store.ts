@@ -9,6 +9,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { FALLBACK_CATEGORY, RECATEGORIZED, SEED_EXERCISES, SEED_ROUTINES, isCategory } from '@/data/catalog';
 import * as engine from '@/lib/session';
+import { CHANGELOG } from '@/data/changelog';
 import type { Exercise, Routine, RoutineItem, Session, Settings } from '@/types';
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -44,6 +45,8 @@ interface State {
   routines: Routine[];
   settings: Settings;
   session: Session | null;
+  /** Nouveautes deja montrees (« Quoi de neuf »). */
+  whatsNewSeen: string[];
 
   saveExercise: (exercise: Exercise) => void;
   deleteExercise: (id: string) => void;
@@ -61,6 +64,7 @@ interface State {
   setSession: (session: Session | null) => void;
   /** Termine la seance et note la date sur son modele. */
   finishSession: () => void;
+  markWhatsNewSeen: () => void;
 }
 
 export const useStore = create<State>()(
@@ -70,6 +74,8 @@ export const useStore = create<State>()(
       routines: SEED_ROUTINES,
       settings: DEFAULT_SETTINGS,
       session: null,
+      // Installation neuve : tout est deja « vu », il n'y a rien de nouveau pour elle.
+      whatsNewSeen: CHANGELOG.map((e) => e.id),
 
       saveExercise: (exercise) =>
         set((s) => ({
@@ -140,6 +146,9 @@ export const useStore = create<State>()(
 
       setSession: (session) => set({ session }),
 
+      markWhatsNewSeen: () =>
+        set((s) => ({ whatsNewSeen: [...new Set([...s.whatsNewSeen, ...CHANGELOG.map((e) => e.id)])] })),
+
       finishSession: () => {
         const { session } = get();
         if (!session) return;
@@ -163,7 +172,14 @@ export const useStore = create<State>()(
       // Un reglage ajoute plus tard prend sa valeur par defaut.
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<State>;
-        return { ...current, ...p, settings: { ...DEFAULT_SETTINGS, ...p.settings } };
+        return {
+          ...current,
+          ...p,
+          settings: { ...DEFAULT_SETTINGS, ...p.settings },
+          // Donnees deja la mais aucune nouveaute vue : quelqu'un qui utilisait
+          // l'app avant le « Quoi de neuf », il doit tout voir.
+          whatsNewSeen: persisted ? (p.whatsNewSeen ?? []) : current.whatsNewSeen,
+        };
       },
     },
   ),

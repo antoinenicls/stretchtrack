@@ -14,6 +14,7 @@ import RoutineEditorPage from './features/routines/RoutineEditorPage';
 import SessionPage from './features/session/SessionPage';
 import ExercisesPage from './features/exercises/ExercisesPage';
 import SettingsPage from './features/settings/SettingsPage';
+import WhatsNew from './features/whatsnew/WhatsNew';
 
 const TABS = [
   { to: '/', label: 'Séances', Icon: ListChecks },
@@ -53,6 +54,7 @@ export default function App() {
       </main>
 
       {!inSession && <MiniSessionBar />}
+      <WhatsNew />
 
       {!inSession && (
         <nav

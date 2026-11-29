@@ -6,6 +6,7 @@ import { preview } from '@/lib/feedback';
 import { canVibrate, isIOS, platform } from '@/lib/platform';
 import { Button, Card, PageTitle, Sheet, Stepper, Toggle, cx, formatSec } from '@/ui/primitives';
 import FeedbackLink from '@/features/feedback/FeedbackLink';
+import { WhatsNewLink } from '@/features/whatsnew/WhatsNew';
 
 const DEVICE = platform === 'ipad' ? 'iPad' : 'iPhone';
 
@@ -166,6 +167,11 @@ export default function SettingsPage() {
               onChange={(keepAwake) => update({ keepAwake })}
             />
           </Card>
+        </section>
+
+        <section>
+          <p className="mb-2 px-1 font-display text-[13px] font-bold uppercase tracking-[1.5px] text-ink-3">Nouveautés</p>
+          <WhatsNewLink />
         </section>
 
         <section>

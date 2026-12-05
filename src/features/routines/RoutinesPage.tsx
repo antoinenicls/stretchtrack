@@ -18,13 +18,13 @@ import type { Exercise, Routine, Settings } from '@/types';
 export function routineEstimate(
   routine: Routine,
   exercises: Exercise[],
-  settings: Pick<Settings, 'transitionSec' | 'setupSec'>,
+  settings: Pick<Settings, 'transitionSec' | 'setupSec' | 'setupMode'>,
 ): number {
   const items = routine.items.flatMap((it) => {
     const ex = exercises.find((e) => e.id === it.exerciseId);
     return ex ? [{ holdSec: it.holdSec, reps: it.reps, bothSides: ex.bothSides }] : [];
   });
-  return estimateSec(items, settings.transitionSec, settings.setupSec);
+  return estimateSec(items, settings.transitionSec, settings.setupSec, settings.setupMode);
 }
 
 /** La flamme en petit, en haut des seances : un appui mene au calendrier. */

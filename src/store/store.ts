@@ -23,6 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   vibration: true,
   transitionSec: 5,
   setupSec: 10,
+  setupMode: 'first',
   dailyGoal: 1,
   autoNext: false,
   keepAwake: true,
@@ -253,6 +254,13 @@ export const useStore = create<State>()(
   ),
 );
 
+/** Une valeur inattendue (fichier retouche, version future) retombe sur le defaut. */
+export function normalizeSettings(settings: Settings): Settings {
+  return settings.setupMode === 'each' || settings.setupMode === 'first'
+    ? settings
+    : { ...settings, setupMode: DEFAULT_SETTINGS.setupMode };
+}
+
 /**
  * Etat enregistre + etat neuf. Un champ ajoute plus tard (reglage, date de
  * refus de l'invitation a installer) prend sa valeur par defaut.
@@ -262,7 +270,7 @@ export function mergePersisted<T extends Pick<State, 'settings' | 'whatsNewSeen'
   return {
     ...current,
     ...p,
-    settings: { ...DEFAULT_SETTINGS, ...p.settings },
+    settings: normalizeSettings({ ...DEFAULT_SETTINGS, ...p.settings }),
     // Donnees deja la mais aucune nouveaute vue : quelqu'un qui utilisait
     // l'app avant le « Quoi de neuf », il doit tout voir.
     whatsNewSeen: persisted ? (p.whatsNewSeen ?? []) : current.whatsNewSeen,

@@ -28,14 +28,19 @@ import Flame from '@/ui/Flame';
 import type { Session, SessionItem } from '@/types';
 
 /** Heure courante, rafraichie tant que le chrono tourne. */
-function useNow(active: boolean): number {
+/**
+ * Heure courante, rafraichie tant que la seance tourne. Reprise a l'instant
+ * meme ou le chrono change (Start, pause, phase suivante) : sinon le premier
+ * affichage utilisait une heure vieille d'un dixieme de seconde.
+ */
+function useNow(active: boolean, resetKey: unknown): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     setNow(Date.now());
     if (!active) return;
     const id = window.setInterval(() => setNow(Date.now()), 100);
     return () => window.clearInterval(id);
-  }, [active]);
+  }, [active, resetKey]);
   return now;
 }
 
@@ -57,6 +62,8 @@ function itemSummary(item: SessionItem): string {
 function phaseLabel(session: Session, item: SessionItem): string {
   if (session.phase === 'setup') return 'Mets-toi en place';
   if (session.phase === 'prep') {
+    // Pause avant un nouvel exercice (mode « au début ») : c'est la qu'on se replace.
+    if (session.step === 0) return 'Mets-toi en place';
     return item.bothSides && session.step % 2 === 1 ? 'Change de côté' : 'Prépare-toi';
   }
   return engine.stepLabel(item, session.step) || 'Tiens la position';
@@ -67,7 +74,7 @@ export default function SessionPage() {
   const settings = useStore((s) => s.settings);
   const { setSession, updateSettings, finishSession } = useStore.getState();
   const navigate = useNavigate();
-  const now = useNow(session !== null && !engine.isFinished(session));
+  const now = useNow(session !== null && !engine.isFinished(session), session?.endsAt);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const finishedNow = session !== null && engine.isFinished(session);
 
@@ -93,7 +100,7 @@ export default function SessionPage() {
   const progress = Math.min(1, Math.max(0, 1 - remaining / duration));
   const steps = engine.stepsOf(item);
   const isPrep = session.phase !== 'hold';
-  const setupSec = settings.setupSec;
+  const setupSec = engine.setupFor(settings, doneCount);
   // Pas encore lance : on rappelle de monter le volume avant le premier maintien.
   const notStarted = !session.running && doneCount === 0 && session.step === 0 && remaining >= duration;
 

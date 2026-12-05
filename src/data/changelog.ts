@@ -10,6 +10,21 @@ import type { ChangelogEntry } from '@/lib/whatsNew';
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-05-barre-seance',
+    title: 'Lancer le chrono depuis la barre',
+    body: 'Hors de l’écran de séance, le bouton rond de la barre bleue lance ou met en pause le chrono. « Ouvrir » rouvre la séance.',
+  },
+  {
+    id: '2026-12-05-mise-en-place-debut',
+    title: 'Mise en place : au début ou à chaque exercice',
+    body: 'Par défaut, la mise en place n’a lieu qu’au lancement : ensuite, tu te replaces pendant la pause entre deux exercices. Au choix dans Réglages › Chrono.',
+  },
+  {
+    id: '2026-12-05-chrono',
+    title: 'Chrono plus net au démarrage',
+    body: 'Au lancement, le chrono n’affiche plus une seconde de trop pendant un instant.',
+  },
+  {
     id: '2026-12-05-sauvegarde',
     title: 'Sauvegarde tes données',
     body: 'Réglages › Mes données : un fichier avec tes séances, exercices, réglages et ton calendrier. Pour tout retrouver sur un nouveau téléphone.',

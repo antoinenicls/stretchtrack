@@ -21,7 +21,7 @@
  */
 
 import { FALLBACK_CATEGORY, isCategory } from '@/data/catalog';
-import { DEFAULT_SETTINGS, STATE_VERSION, migratePersisted } from '@/store/store';
+import { DEFAULT_SETTINGS, STATE_VERSION, migratePersisted, normalizeSettings } from '@/store/store';
 import type { DoneSession, Exercise, Routine, RoutineItem, Settings } from '@/types';
 
 export const BACKUP_FORMAT = 'stretchtrack.backup';
@@ -122,7 +122,7 @@ function readSettings(v: unknown): Settings {
   for (const key of Object.keys(DEFAULT_SETTINGS)) {
     if (typeof v[key] === typeof target[key]) target[key] = v[key];
   }
-  return out;
+  return normalizeSettings(out);
 }
 
 export type ParsedBackup = { ok: true; backup: Backup } | { ok: false; error: string };

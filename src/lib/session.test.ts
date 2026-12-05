@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise, Routine, Settings } from '@/types';
-import { catchUp, createSession, elapsedMs, estimateSec, isFinalStep, pause, remainingMs, select, skipPrep, start, stepLabel, toggleDone } from './session';
+import { catchUp, createSession, elapsedMs, estimateSec, isFinalStep, pause, remainingMs, select, setupFor, skipPrep, start, stepLabel, toggleDone } from './session';
 
 const exercises: Exercise[] = [
   { id: 'a', name: 'A', category: 'dos', holdSec: 30, bothSides: false, notes: 'note A' },
@@ -21,6 +21,7 @@ const settings: Settings = {
   vibration: true,
   transitionSec: 5,
   setupSec: 0,
+  setupMode: 'each',
   dailyGoal: 1,
   autoNext: false,
   keepAwake: true,
@@ -138,5 +139,41 @@ describe('session', () => {
     expect(isFinalStep(s)).toBe(false); // B se fait des deux cotes : il reste le droit
     s = { ...s, step: 1 };
     expect(isFinalStep(s)).toBe(true);
+  });
+
+  it('« au début » : mise en place au lancement, puis pause entre les exercices', () => {
+    const first = { ...settings, setupSec: 10, setupMode: 'first' as const, autoNext: true };
+    let s = start(createSession(routine, exercises, 0, 10)!, 0);
+    expect(s.phase).toBe('setup');
+    // 10 + 20 + 5 + 20 = 55 s : fin de A, la PAUSE de 5 s part, pas une mise en place.
+    s = catchUp(s, 55_000, first).session;
+    expect(s).toMatchObject({ current: 1, phase: 'prep', running: true, endsAt: 60_000 });
+    const r = catchUp(s, 60_000, first);
+    expect(r.events.map((e) => e.event)).toEqual(['go']);
+    expect(r.session.phase).toBe('hold');
+  });
+
+  it('« au début » sans enchainement : l’exercice suivant part directement au Start', () => {
+    let s = start(createSession(routine, exercises, 0, 10)!, 0);
+    s = catchUp(s, 55_000, { ...settings, setupSec: 10, setupMode: 'first' }).session;
+    expect(s).toMatchObject({ current: 1, phase: 'hold', running: false });
+  });
+
+  it('mise en place a (re)commencer selon le mode', () => {
+    expect(setupFor({ setupSec: 10, setupMode: 'first' }, 0)).toBe(10);
+    expect(setupFor({ setupSec: 10, setupMode: 'first' }, 1)).toBe(0);
+    expect(setupFor({ setupSec: 10, setupMode: 'each' }, 3)).toBe(10);
+  });
+
+  it('estime « au début » : une mise en place, puis des pauses', () => {
+    const s = createSession(routine, exercises, 0)!;
+    expect(estimateSec(s.items, 5, 10, 'first')).toBe(10 + 45 + 5 + 25);
+  });
+
+  it('le chrono n’affiche jamais plus que le temps restant au depart', () => {
+    // Start a 1000 ; l'ecran a encore l'heure 950 (rafraichi juste avant).
+    const s = start(createSession(routine, exercises, 0)!, 1000);
+    expect(remainingMs(s, 950)).toBe(20_000);
+    expect(remainingMs(s, 1500)).toBe(19_500);
   });
 });

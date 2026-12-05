@@ -147,7 +147,7 @@ export default function SettingsPage() {
             <div className="flex min-h-[56px] items-center gap-3 px-4 py-2">
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-semibold">Mise en place</span>
-                <span className="block text-[13px] text-ink-2">Avant chaque exercice, pour prendre la position</span>
+                <span className="block text-[13px] text-ink-2">Le temps de prendre la position</span>
               </span>
               <Stepper
                 label="Mise en place"
@@ -160,10 +160,45 @@ export default function SettingsPage() {
                 onChange={(setupSec) => update({ setupSec })}
               />
             </div>
+            {settings.setupSec > 0 && (
+              <div className="px-4 pb-3 pt-1">
+                <div className="grid grid-cols-2 gap-1 rounded-xl bg-alt p-1" role="radiogroup" aria-label="Quand">
+                  {(
+                    [
+                      ['first', 'Au début'],
+                      ['each', 'Avant chaque exercice'],
+                    ] as const
+                  ).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      role="radio"
+                      aria-checked={settings.setupMode === mode}
+                      onClick={() => update({ setupMode: mode })}
+                      className={cx(
+                        'pressable min-h-[40px] rounded-lg px-2 text-[13px] font-bold leading-tight transition-colors',
+                        settings.setupMode === mode ? 'bg-white text-ink shadow-sm' : 'text-ink-2',
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2 text-[12px] leading-snug text-ink-2">
+                  {settings.setupMode === 'first'
+                    ? 'Seulement au lancement de la séance. Ensuite, tu te replaces pendant la pause entre deux exercices.'
+                    : 'Avant chaque exercice, le premier compris.'}
+                </p>
+              </div>
+            )}
             <div className="flex min-h-[56px] items-center gap-3 px-4 py-2">
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-semibold">Pause</span>
-                <span className="block text-[13px] text-ink-2">Entre répétitions et côtés</span>
+                <span className="block text-[13px] text-ink-2">
+                  {settings.setupMode === 'first' || settings.setupSec === 0
+                    ? 'Entre répétitions, côtés et exercices'
+                    : 'Entre répétitions et côtés'}
+                </span>
               </span>
               <Stepper
                 label="Pause"
@@ -177,7 +212,11 @@ export default function SettingsPage() {
             </div>
             <Toggle
               label="Enchaîner les exercices"
-              hint="La mise en place du suivant démarre seule"
+              hint={
+                settings.setupMode === 'each' && settings.setupSec > 0
+                  ? 'La mise en place du suivant démarre seule'
+                  : 'Le suivant démarre seul après la pause'
+              }
               checked={settings.autoNext}
               onChange={(autoNext) => update({ autoNext })}
             />

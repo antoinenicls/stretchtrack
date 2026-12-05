@@ -74,8 +74,13 @@ export interface Settings {
   vibration: boolean;
   /** Pause entre deux repetitions (ou deux cotes). 0 = on enchaine. */
   transitionSec: number;
-  /** Mise en place avant chaque exercice, le premier compris. 0 = aucune. */
+  /** Duree de la mise en place. 0 = aucune. */
   setupSec: number;
+  /**
+   * `first` : au lancement de la seance seulement, puis on se replace pendant
+   * les pauses. `each` : avant chaque exercice.
+   */
+  setupMode: 'first' | 'each';
   /** Seances a terminer dans la journee pour la cocher au calendrier. */
   dailyGoal: number;
   /** A la fin d'un exercice, le suivant demarre seul. */

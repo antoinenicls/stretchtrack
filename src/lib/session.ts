@@ -40,22 +40,44 @@ function fresh(item: SessionItem, setupSec: number): Pick<Session, 'step' | 'pha
     : { step: 0, phase: 'hold', running: false, endsAt: null, remainingMs: item.holdSec * 1000 };
 }
 
+/**
+ * Temps restant de la phase. Jamais plus que ce qu'il restait au depart
+ * (`remainingMs`) : l'ecran se rafraichit tous les dixiemes de seconde, et
+ * juste apres Start, son heure peut dater d'avant l'appui. Sans ce plafond,
+ * 10 s affichees en arrondi superieur devenaient « 11 » un instant, puis
+ * revenaient a 10.
+ */
 export function remainingMs(session: Session, now: number): number {
-  if (session.running && session.endsAt !== null) return Math.max(0, session.endsAt - now);
+  if (session.running && session.endsAt !== null) return Math.min(session.remainingMs, Math.max(0, session.endsAt - now));
   return session.remainingMs;
 }
 
-/** Duree totale estimee d'une seance : mises en place et pauses comprises. */
+/**
+ * Mise en place a appliquer pour (re)commencer un exercice. En mode « au
+ * début », seulement tant que la seance n'a pas vraiment commence (aucun
+ * exercice fait) : ensuite, on se replace pendant les pauses.
+ */
+export function setupFor(settings: Pick<Settings, 'setupSec' | 'setupMode'>, doneCount: number): number {
+  return settings.setupMode === 'each' || doneCount === 0 ? settings.setupSec : 0;
+}
+
+/**
+ * Duree totale estimee d'une seance : mises en place et pauses comprises.
+ * « Au début » : une seule mise en place, puis une pause entre les exercices.
+ */
 export function estimateSec(
   items: Pick<SessionItem, 'holdSec' | 'reps' | 'bothSides'>[],
   transitionSec: number,
   setupSec = 0,
+  setupMode: Settings['setupMode'] = 'each',
 ): number {
   let total = 0;
-  for (const item of items) {
+  items.forEach((item, i) => {
     const steps = stepsOf(item);
-    total += setupSec + steps * item.holdSec + (steps - 1) * transitionSec;
-  }
+    total += steps * item.holdSec + (steps - 1) * transitionSec;
+    if (setupMode === 'each') total += setupSec;
+    else total += i === 0 ? setupSec : transitionSec;
+  });
   return total;
 }
 
@@ -212,13 +234,16 @@ export function advance(s: Session, settings: Settings): { session: Session; eve
     return { session: { ...s, items, running: false, endsAt: null, remainingMs: 0, finishedAt: at }, event: 'finished' };
   }
 
+  // « Avant chaque exercice » : mise en place. « Au début » : on se replace
+  // pendant la pause, comme entre deux cotes.
+  const each = settings.setupMode === 'each' && setupMs > 0;
   const nextItem = items[n]!;
-  let session: Session = { ...s, items, current: n, ...fresh(nextItem, settings.setupSec ?? 0) };
-  // Enchainement automatique : le decompte de mise en place part tout seul.
+  let session: Session = { ...s, items, current: n, ...fresh(nextItem, each ? setupMs / 1000 : 0) };
   if (settings.autoNext) {
-    session =
-      setupMs > 0
-        ? { ...session, running: true, endsAt: at + setupMs }
+    session = each
+      ? { ...session, running: true, endsAt: at + setupMs }
+      : transitionMs > 0
+        ? { ...session, phase: 'prep', running: true, endsAt: at + transitionMs, remainingMs: transitionMs }
         : { ...session, running: true, endsAt: at + nextItem.holdSec * 1000 };
   }
   return { session, event: 'exercise' };

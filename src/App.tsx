@@ -5,9 +5,11 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarCheck, ListChecks, PersonStanding, Play, Settings as SettingsIcon } from 'lucide-react';
+import { CalendarCheck, Check, ChevronRight, ListChecks, Pause, PersonStanding, Play, Settings as SettingsIcon } from 'lucide-react';
 import { cx } from './ui/primitives';
 import { useStore } from './store/store';
+import * as engine from './lib/session';
+import { tap } from './lib/feedback';
 import { useSessionRunner } from './features/session/useSessionRunner';
 import RoutinesPage from './features/routines/RoutinesPage';
 import RoutineEditorPage from './features/routines/RoutineEditorPage';
@@ -103,29 +105,64 @@ export default function App() {
   );
 }
 
-/** Seance ouverte ailleurs dans l'app : un appui pour y revenir. */
+/**
+ * Seance ouverte ailleurs dans l'app.
+ *
+ * Deux gestes, deux cibles : le rond Lecture / Pause fait exactement ce que
+ * montre son icone (le chrono part ou s'arrete, sans quitter l'ecran), et le
+ * reste de la barre rouvre la seance. Avant, le triangle Lecture ouvrait la
+ * seance sans lancer le chrono : on appuyait dessus pour rien.
+ */
 function MiniSessionBar() {
   const session = useStore((s) => s.session);
   const navigate = useNavigate();
   if (!session) return null;
   const done = session.items.filter((i) => i.done).length;
+  const finished = engine.isFinished(session);
+
+  const toggle = () => {
+    tap();
+    const { session: current, setSession } = useStore.getState();
+    if (!current) return;
+    setSession(current.running ? engine.pause(current, Date.now()) : engine.start(current, Date.now()));
+  };
 
   return (
-    <button
-      type="button"
-      onClick={() => navigate('/seance')}
-      className="pressable-wide relative z-30 mx-3 mb-2 flex shrink-0 items-center gap-3 rounded-2xl bg-accent px-4 py-3 text-left text-white shadow-lg"
-    >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20">
-        <Play size={17} strokeWidth={2.6} fill="currentColor" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-display text-[15px] font-bold leading-tight">{session.name || 'Séance'}</span>
-        <span className="num block text-[13px] text-white/80">
-          {done}/{session.items.length} · {session.running ? 'en cours' : 'en pause'}
+    <div className="pressable-wide relative z-30 mx-3 mb-2 flex shrink-0 items-center gap-1 rounded-2xl bg-accent py-1.5 pl-1.5 pr-2 text-white shadow-lg">
+      {finished ? (
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20">
+          <Check size={20} strokeWidth={3} />
         </span>
-      </span>
-      <span className="font-display text-[14px] font-bold">Reprendre</span>
-    </button>
+      ) : (
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={session.running ? 'Mettre le chrono en pause' : 'Lancer le chrono'}
+          className="pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20 active:bg-white/30"
+        >
+          {session.running ? (
+            <Pause size={18} strokeWidth={2.6} fill="currentColor" />
+          ) : (
+            <Play size={18} strokeWidth={2.6} fill="currentColor" className="ml-0.5" />
+          )}
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={() => navigate('/seance')}
+        className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 pl-2 text-left"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-display text-[15px] font-bold leading-tight">{session.name || 'Séance'}</span>
+          <span className="num block text-[13px] text-white/80">
+            {done}/{session.items.length} · {finished ? 'terminée' : session.running ? 'en cours' : 'en pause'}
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center font-display text-[14px] font-bold">
+          Ouvrir
+          <ChevronRight size={18} strokeWidth={2.6} />
+        </span>
+      </button>
+    </div>
   );
 }

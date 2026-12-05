@@ -15,7 +15,8 @@ import { Card, PageTitle, cx } from '@/ui/primitives';
 import Flame, { flameState } from '@/ui/Flame';
 import type { DoneSession } from '@/types';
 
-const MAX_GOAL = 6;
+/** Assez pour qui enchaine beaucoup de petites seances, sans devenir absurde. */
+const MAX_GOAL = 10;
 const DAY_INITIALS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 const MONTH_FMT = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' });
 const DAY_FMT = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });

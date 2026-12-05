@@ -10,6 +10,11 @@ import type { ChangelogEntry } from '@/lib/whatsNew';
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-05-supprimer-seance-faite',
+    title: 'Retirer une séance du calendrier',
+    body: 'Séance lancée par erreur ? Dans Suivi, touche le jour, puis la corbeille à côté de la séance, deux fois pour confirmer.',
+  },
+  {
     id: '2026-12-05-barre-seance',
     title: 'Lancer le chrono depuis la barre',
     body: 'Hors de l’écran de séance, le bouton rond de la barre bleue lance ou met en pause le chrono. « Ouvrir » rouvre la séance.',

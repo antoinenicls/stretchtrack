@@ -35,3 +35,23 @@ describe('mergePersisted', () => {
     expect(merged.installPromptDismissedAt).toBe(1234);
   });
 });
+
+describe('deleteDone', () => {
+  it('retire la seance du calendrier et recale « faite il y a… »', async () => {
+    const { useStore } = await import('./store');
+    const routine = useStore.getState().routines[0]!;
+    useStore.setState({
+      history: [
+        { id: 'a', routineId: routine.id, name: routine.name, at: 1000, durationMs: 1, exercises: 1 },
+        { id: 'b', routineId: routine.id, name: routine.name, at: 2000, durationMs: 1, exercises: 1 },
+      ],
+      routines: useStore.getState().routines.map((r) => (r.id === routine.id ? { ...r, lastDoneAt: 2000 } : r)),
+    });
+    useStore.getState().deleteDone('b');
+    expect(useStore.getState().history.map((h) => h.id)).toEqual(['a']);
+    expect(useStore.getState().routines[0]!.lastDoneAt).toBe(1000);
+    useStore.getState().deleteDone('a');
+    expect(useStore.getState().history).toEqual([]);
+    expect(useStore.getState().routines[0]!.lastDoneAt).toBeUndefined();
+  });
+});

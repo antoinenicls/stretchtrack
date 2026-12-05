@@ -7,8 +7,8 @@
  * la derniere. Entre les deux, la case montre ou on en est (1/2).
  */
 
-import { useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Check, ChevronLeft, ChevronRight, Minus, Plus, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/store';
 import { countByDay, dayKey, dayStreak, monthGrid, type DayStreak } from '@/lib/streak';
 import { Card, PageTitle, cx } from '@/ui/primitives';
@@ -256,22 +256,58 @@ function Calendar({ counts, goal, history }: { counts: Map<string, number>; goal
         {daySessions.length === 0 ? (
           <p className="mt-1 text-[13px] text-ink-2">Aucune séance ce jour-là.</p>
         ) : (
-          <ul className="mt-1.5 space-y-1.5">
+          <ul className="mt-1 divide-y divide-line">
             {daySessions.map((h) => (
-              <li key={h.id} className="flex items-center gap-2 text-[14px]">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-done text-white">
-                  <Check size={12} strokeWidth={3.4} />
-                </span>
-                <span className="min-w-0 flex-1 truncate font-semibold">{h.name || 'Séance'}</span>
-                <span className="num shrink-0 text-[13px] text-ink-2">
-                  {h.durationMs > 0 ? `${Math.max(1, Math.round(h.durationMs / 60000))} min · ` : ''}
-                  {TIME_FMT.format(h.at)}
-                </span>
-              </li>
+              <DoneRow key={h.id} done={h} />
             ))}
           </ul>
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * Une seance faite, dans le detail d'un jour. La corbeille demande un second
+ * appui : le premier la passe au rouge (« Supprimer »), le second supprime.
+ * Sans second appui, elle se desarme seule apres quelques secondes.
+ */
+function DoneRow({ done }: { done: DoneSession }) {
+  const deleteDone = useStore((s) => s.deleteDone);
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const timer = window.setTimeout(() => setArmed(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [armed]);
+
+  return (
+    <li className="flex min-h-[48px] items-center gap-2 text-[14px]">
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-done text-white">
+        <Check size={12} strokeWidth={3.4} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-semibold">{done.name || 'Séance'}</span>
+        <span className="num block text-[12px] text-ink-2">
+          {done.durationMs > 0 ? `${Math.max(1, Math.round(done.durationMs / 60000))} min · ` : ''}
+          {TIME_FMT.format(done.at)}
+        </span>
+      </span>
+      <button
+        type="button"
+        aria-label={armed ? `Confirmer : supprimer ${done.name || 'la séance'}` : `Supprimer ${done.name || 'la séance'}`}
+        onClick={() => {
+          if (armed) deleteDone(done.id);
+          else setArmed(true);
+        }}
+        className={cx(
+          'pressable -mr-1 flex h-10 shrink-0 items-center justify-center gap-1 rounded-xl transition-all duration-200',
+          armed ? 'bg-red-500 px-3 text-white' : 'w-10 text-ink-3 active:text-red-500',
+        )}
+      >
+        <Trash2 size={17} strokeWidth={2.2} />
+        {armed && <span className="font-display text-[13px] font-bold">Supprimer</span>}
+      </button>
+    </li>
   );
 }

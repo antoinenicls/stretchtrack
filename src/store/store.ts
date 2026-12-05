@@ -114,6 +114,8 @@ interface State {
   markWhatsNewSeen: () => void;
   dismissInstallPrompt: () => void;
   markBackedUp: () => void;
+  /** Retire une seance du calendrier (lancee par erreur, essai…). */
+  deleteDone: (id: string) => void;
   /** Remplace les donnees par celles donnees (restauration ou son annulation). La seance en cours reste. */
   setData: (data: Pick<State, 'exercises' | 'routines' | 'settings' | 'history'>) => void;
   /** Ajoute des seances recues (et les exercices qui manquaient). Ne remplace rien. */
@@ -219,6 +221,25 @@ export const useStore = create<State>()(
       dismissInstallPrompt: () => set({ installPromptDismissedAt: Date.now() }),
 
       markBackedUp: () => set({ lastBackupAt: Date.now() }),
+
+      // « Faite il y a… » sur la carte de la seance suit : elle reprend la
+      // precedente fois restante, ou disparait s'il n'y en a plus.
+      deleteDone: (id) =>
+        set((s) => {
+          const removed = s.history.find((h) => h.id === id);
+          if (!removed) return s;
+          const history = s.history.filter((h) => h.id !== id);
+          const last = Math.max(-Infinity, ...history.filter((h) => h.routineId === removed.routineId).map((h) => h.at));
+          return {
+            history,
+            routines: s.routines.map((r) => {
+              if (r.id !== removed.routineId) return r;
+              if (Number.isFinite(last)) return { ...r, lastDoneAt: last };
+              const { lastDoneAt: _gone, ...rest } = r;
+              return rest;
+            }),
+          };
+        }),
 
       setData: ({ exercises, routines, settings, history }) => set({ exercises, routines, settings, history }),
 

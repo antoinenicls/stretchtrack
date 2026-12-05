@@ -7,6 +7,7 @@ import { canVibrate, isIOS, platform } from '@/lib/platform';
 import { Button, Card, PageTitle, Sheet, Stepper, Toggle, cx, formatSec } from '@/ui/primitives';
 import FeedbackLink from '@/features/feedback/FeedbackLink';
 import { WhatsNewLink } from '@/features/whatsnew/WhatsNew';
+import { InstallLink } from '@/features/install/IOSInstallPrompt';
 
 const DEVICE = platform === 'ipad' ? 'iPad' : 'iPhone';
 
@@ -74,6 +75,9 @@ export default function SettingsPage() {
       <PageTitle>Réglages</PageTitle>
 
       <div className="space-y-6 px-4 pt-3">
+        {/* En tete, comme GymTrack : n'existe que dans Safari, et qui la cherche vient pour elle. */}
+        <InstallLink />
+
         <section>
           <p className="mb-2 px-1 font-display text-[13px] font-bold uppercase tracking-[1.5px] text-ink-3">Signal</p>
           <Card className="divide-y divide-line">

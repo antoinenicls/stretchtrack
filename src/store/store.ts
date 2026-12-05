@@ -47,6 +47,8 @@ interface State {
   session: Session | null;
   /** Nouveautes deja montrees (« Quoi de neuf »). */
   whatsNewSeen: string[];
+  /** Date ou l'invitation a installer l'app a ete ecartee (Safari iOS). */
+  installPromptDismissedAt: number | null;
 
   saveExercise: (exercise: Exercise) => void;
   deleteExercise: (id: string) => void;
@@ -68,6 +70,7 @@ interface State {
   /** Termine la seance et note la date sur son modele. */
   finishSession: () => void;
   markWhatsNewSeen: () => void;
+  dismissInstallPrompt: () => void;
   /** Ajoute des seances recues (et les exercices qui manquaient). Ne remplace rien. */
   importProgram: (exercises: Exercise[], routines: Routine[]) => void;
 }
@@ -81,6 +84,7 @@ export const useStore = create<State>()(
       session: null,
       // Installation neuve : tout est deja « vu », il n'y a rien de nouveau pour elle.
       whatsNewSeen: CHANGELOG.map((e) => e.id),
+      installPromptDismissedAt: null,
 
       saveExercise: (exercise) =>
         set((s) => ({
@@ -181,6 +185,8 @@ export const useStore = create<State>()(
       markWhatsNewSeen: () =>
         set((s) => ({ whatsNewSeen: [...new Set([...s.whatsNewSeen, ...CHANGELOG.map((e) => e.id)])] })),
 
+      dismissInstallPrompt: () => set({ installPromptDismissedAt: Date.now() }),
+
       finishSession: () => {
         const { session } = get();
         if (!session) return;
@@ -201,18 +207,23 @@ export const useStore = create<State>()(
         if (version < 2 && Array.isArray(p.exercises)) p.exercises = migrateExercises(p.exercises);
         return p as State;
       },
-      // Un reglage ajoute plus tard prend sa valeur par defaut.
-      merge: (persisted, current) => {
-        const p = (persisted ?? {}) as Partial<State>;
-        return {
-          ...current,
-          ...p,
-          settings: { ...DEFAULT_SETTINGS, ...p.settings },
-          // Donnees deja la mais aucune nouveaute vue : quelqu'un qui utilisait
-          // l'app avant le « Quoi de neuf », il doit tout voir.
-          whatsNewSeen: persisted ? (p.whatsNewSeen ?? []) : current.whatsNewSeen,
-        };
-      },
+      merge: mergePersisted,
     },
   ),
 );
+
+/**
+ * Etat enregistre + etat neuf. Un champ ajoute plus tard (reglage, date de
+ * refus de l'invitation a installer) prend sa valeur par defaut.
+ */
+export function mergePersisted<T extends Pick<State, 'settings' | 'whatsNewSeen'>>(persisted: unknown, current: T): T {
+  const p = (persisted ?? {}) as Partial<State>;
+  return {
+    ...current,
+    ...p,
+    settings: { ...DEFAULT_SETTINGS, ...p.settings },
+    // Donnees deja la mais aucune nouveaute vue : quelqu'un qui utilisait
+    // l'app avant le « Quoi de neuf », il doit tout voir.
+    whatsNewSeen: persisted ? (p.whatsNewSeen ?? []) : current.whatsNewSeen,
+  };
+}

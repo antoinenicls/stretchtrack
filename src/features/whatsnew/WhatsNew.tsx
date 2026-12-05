@@ -13,6 +13,7 @@ import { ChevronRight, Sparkles } from 'lucide-react';
 import { useStore } from '@/store/store';
 import { Button, Sheet } from '@/ui/primitives';
 import { CHANGELOG } from '@/data/changelog';
+import { installPromptDue } from '@/features/install/IOSInstallPrompt';
 import { WHATS_NEW_MAX, entryDate, sortedEntries, unseenEntries, type ChangelogEntry } from '@/lib/whatsNew';
 
 /** Laisse passer le premier affichage avant de recouvrir l'ecran. */
@@ -48,7 +49,8 @@ export default function WhatsNew() {
   useEffect(() => {
     const { whatsNewSeen, session } = useStore.getState();
     const unseen = unseenEntries(CHANGELOG, whatsNewSeen);
-    if (unseen.length === 0 || session !== null) return;
+    // L'invitation a installer passe d'abord ; les nouveautes attendent l'ouverture suivante.
+    if (unseen.length === 0 || session !== null || installPromptDue()) return;
     const timer = window.setTimeout(() => {
       setEntries(unseen);
       setExpanded(false);

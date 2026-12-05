@@ -15,6 +15,7 @@ import SessionPage from './features/session/SessionPage';
 import ExercisesPage from './features/exercises/ExercisesPage';
 import SettingsPage from './features/settings/SettingsPage';
 import WhatsNew from './features/whatsnew/WhatsNew';
+import IOSInstallPrompt from './features/install/IOSInstallPrompt';
 
 const TABS = [
   { to: '/', label: 'Séances', Icon: ListChecks },
@@ -54,6 +55,8 @@ export default function App() {
       </main>
 
       {!inSession && <MiniSessionBar />}
+      {/* Invitation a installer l'app (Safari iOS seulement), jamais en meme temps que « Quoi de neuf ». */}
+      <IOSInstallPrompt />
       <WhatsNew />
 
       {!inSession && (

@@ -10,6 +10,11 @@ import type { ChangelogEntry } from '@/lib/whatsNew';
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-05-sauvegarde',
+    title: 'Sauvegarde tes données',
+    body: 'Réglages › Mes données : un fichier avec tes séances, exercices, réglages et ton calendrier. Pour tout retrouver sur un nouveau téléphone.',
+  },
+  {
     id: '2026-12-05-mise-en-place',
     title: 'Le temps de te mettre en place',
     body: 'Start lance d’abord 10 s de mise en place, puis le maintien. Réglable dans Réglages › Chrono, et « Je suis prêt » pour commencer plus tôt.',

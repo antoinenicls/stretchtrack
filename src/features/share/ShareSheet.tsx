@@ -11,17 +11,8 @@ import { useEffect, useState } from 'react';
 import { Check, Share } from 'lucide-react';
 import { useStore } from '@/store/store';
 import { buildProgram, normalizeRef } from '@/lib/program';
+import { saveFile } from '@/lib/files';
 import { Button, Sheet, cx } from '@/ui/primitives';
-
-function download(content: string, filename: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  // Liberee apres coup : sur certains navigateurs, le clic part apres ce tour.
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 export default function ShareSheet({
   open,
@@ -63,19 +54,7 @@ export default function ShareSheet({
     });
     const content = JSON.stringify(program, null, 2);
     const filename = `${normalizeRef(program.name) || 'seances'}.stretchtrack.json`;
-    const file = new File([content], filename, { type: 'application/json' });
-
-    if (navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: program.name });
-      } catch (error) {
-        // Feuille de partage refermee sans envoyer : rien a faire.
-        if (error instanceof DOMException && error.name === 'AbortError') return;
-        download(content, filename);
-      }
-    } else {
-      download(content, filename);
-    }
+    if ((await saveFile(content, filename, program.name)) === 'cancelled') return;
     setShared(true);
   };
 

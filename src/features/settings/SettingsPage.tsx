@@ -8,6 +8,7 @@ import { Button, Card, PageTitle, Sheet, Stepper, Toggle, cx, formatSec } from '
 import FeedbackLink from '@/features/feedback/FeedbackLink';
 import { WhatsNewLink } from '@/features/whatsnew/WhatsNew';
 import { InstallLink } from '@/features/install/IOSInstallPrompt';
+import BackupSection from '@/features/backup/BackupSection';
 
 const DEVICE = platform === 'ipad' ? 'iPad' : 'iPhone';
 
@@ -188,6 +189,8 @@ export default function SettingsPage() {
             />
           </Card>
         </section>
+
+        <BackupSection />
 
         <section>
           <p className="mb-2 px-1 font-display text-[13px] font-bold uppercase tracking-[1.5px] text-ink-3">Nouveautés</p>

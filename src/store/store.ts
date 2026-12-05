@@ -13,6 +13,9 @@ import { CHANGELOG } from '@/data/changelog';
 import { moveIndex } from '@/lib/streak';
 import type { DoneSession, Exercise, Routine, RoutineItem, Session, Settings } from '@/types';
 
+/** Version du format enregistre. A incrementer avec une migration dans `migratePersisted`. */
+export const STATE_VERSION = 3;
+
 export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   chimeId: 'cloche',
@@ -84,6 +87,8 @@ interface State {
   installPromptDismissedAt: number | null;
   /** Seances terminees, de la plus ancienne a la plus recente. */
   history: DoneSession[];
+  /** Derniere sauvegarde creee depuis les Reglages. */
+  lastBackupAt: number | null;
 
   saveExercise: (exercise: Exercise) => void;
   deleteExercise: (id: string) => void;
@@ -107,6 +112,9 @@ interface State {
   finishSession: () => void;
   markWhatsNewSeen: () => void;
   dismissInstallPrompt: () => void;
+  markBackedUp: () => void;
+  /** Remplace les donnees par celles donnees (restauration ou son annulation). La seance en cours reste. */
+  setData: (data: Pick<State, 'exercises' | 'routines' | 'settings' | 'history'>) => void;
   /** Ajoute des seances recues (et les exercices qui manquaient). Ne remplace rien. */
   importProgram: (exercises: Exercise[], routines: Routine[]) => void;
 }
@@ -122,6 +130,7 @@ export const useStore = create<State>()(
       whatsNewSeen: CHANGELOG.map((e) => e.id),
       installPromptDismissedAt: null,
       history: [],
+      lastBackupAt: null,
 
       saveExercise: (exercise) =>
         set((s) => ({
@@ -208,6 +217,10 @@ export const useStore = create<State>()(
 
       dismissInstallPrompt: () => set({ installPromptDismissedAt: Date.now() }),
 
+      markBackedUp: () => set({ lastBackupAt: Date.now() }),
+
+      setData: ({ exercises, routines, settings, history }) => set({ exercises, routines, settings, history }),
+
       finishSession: () => {
         const { session } = get();
         if (!session) return;
@@ -233,7 +246,7 @@ export const useStore = create<State>()(
     }),
     {
       name: 'stretchtrack',
-      version: 3,
+      version: STATE_VERSION,
       migrate: (persisted, version) => migratePersisted(persisted, version) as State,
       merge: mergePersisted,
     },

@@ -64,4 +64,42 @@ describe('program', () => {
     expect(parsed.program.exercises[0]).toMatchObject({ category: 'corps-entier', holdSec: 600 });
     expect(parsed.program.routines[0]!.items[0]).toMatchObject({ holdSec: 5, reps: 10 });
   });
+
+  /**
+   * Fichier FIGE, tel que StretchTrack l'exporte aujourd'hui (format v1). Des
+   * fichiers comme celui-ci circulent deja entre utilisateurs : ils doivent
+   * s'importer pour toujours. Ne pas modifier ce texte pour faire passer le
+   * test ; si le format evolue, c'est le code qui doit continuer a le lire.
+   */
+  it('importe toujours un fichier v1 deja en circulation', () => {
+    const v1 = `{
+      "format": "stretchtrack.program",
+      "version": 1,
+      "name": "Matin",
+      "note": "Tiens, essaie ça",
+      "createdAt": 1796000000000,
+      "exercises": [
+        { "ref": "pigeon", "name": "Pigeon", "category": "fessiers", "holdSec": 45, "bothSides": true, "notes": "" },
+        { "ref": "lymphatique-hop", "name": "Lymphatique hop", "category": "activation", "holdSec": 30, "bothSides": false, "notes": "Petits sauts" }
+      ],
+      "routines": [
+        { "name": "Matin", "items": [
+          { "ref": "lymphatique-hop", "holdSec": 40, "reps": 2, "notes": "" },
+          { "ref": "pigeon", "holdSec": 60, "reps": 1, "notes": "Doucement" }
+        ] }
+      ]
+    }`;
+    const parsed = parseProgram(v1);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.program).toMatchObject({ name: 'Matin', note: 'Tiens, essaie ça', createdAt: 1796000000000 });
+    expect(parsed.program.exercises.map((e) => [e.name, e.category, e.holdSec, e.bothSides, e.notes])).toEqual([
+      ['Pigeon', 'fessiers', 45, true, ''],
+      ['Lymphatique hop', 'activation', 30, false, 'Petits sauts'],
+    ]);
+    expect(parsed.program.routines[0]!.items.map((i) => [i.ref, i.holdSec, i.reps, i.notes])).toEqual([
+      ['lymphatique-hop', 40, 2, ''],
+      ['pigeon', 60, 1, 'Doucement'],
+    ]);
+  });
 });

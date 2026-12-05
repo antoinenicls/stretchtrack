@@ -5,7 +5,7 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { ListChecks, PersonStanding, Play, Settings as SettingsIcon } from 'lucide-react';
+import { CalendarCheck, ListChecks, PersonStanding, Play, Settings as SettingsIcon } from 'lucide-react';
 import { cx } from './ui/primitives';
 import { useStore } from './store/store';
 import { useSessionRunner } from './features/session/useSessionRunner';
@@ -14,11 +14,13 @@ import RoutineEditorPage from './features/routines/RoutineEditorPage';
 import SessionPage from './features/session/SessionPage';
 import ExercisesPage from './features/exercises/ExercisesPage';
 import SettingsPage from './features/settings/SettingsPage';
+import ProgressPage from './features/progress/ProgressPage';
 import WhatsNew from './features/whatsnew/WhatsNew';
 import IOSInstallPrompt from './features/install/IOSInstallPrompt';
 
 const TABS = [
   { to: '/', label: 'Séances', Icon: ListChecks },
+  { to: '/suivi', label: 'Suivi', Icon: CalendarCheck },
   { to: '/exercices', label: 'Exercices', Icon: PersonStanding },
   { to: '/reglages', label: 'Réglages', Icon: SettingsIcon },
 ];
@@ -47,6 +49,7 @@ export default function App() {
             <Route path="/" element={<RoutinesPage />} />
             <Route path="/seances/:routineId" element={<RoutineEditorPage />} />
             <Route path="/seance" element={<SessionPage />} />
+            <Route path="/suivi" element={<ProgressPage />} />
             <Route path="/exercices" element={<ExercisesPage />} />
             <Route path="/reglages" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

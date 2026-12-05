@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise, Routine, Settings } from '@/types';
-import { catchUp, createSession, elapsedMs, estimateSec, pause, remainingMs, start, stepLabel, toggleDone } from './session';
+import { catchUp, createSession, elapsedMs, estimateSec, isFinalStep, pause, remainingMs, select, skipPrep, start, stepLabel, toggleDone } from './session';
 
 const exercises: Exercise[] = [
   { id: 'a', name: 'A', category: 'dos', holdSec: 30, bothSides: false, notes: 'note A' },
@@ -20,6 +20,8 @@ const settings: Settings = {
   countdownBeeps: true,
   vibration: true,
   transitionSec: 5,
+  setupSec: 0,
+  dailyGoal: 1,
   autoNext: false,
   keepAwake: true,
   ignoreSilentSwitch: true,
@@ -63,8 +65,8 @@ describe('session', () => {
 
   it('estime la duree avec les pauses', () => {
     const s = createSession(routine, exercises, 0)!;
-    // A : 2 x 20 + 5 ; transition 5 ; B : 2 cotes x 10 + 5.
-    expect(estimateSec(s.items, 5)).toBe(45 + 5 + 25);
+    // A : 2 x 20 + 5 ; B : 2 cotes x 10 + 5. Sans mise en place, on enchaine.
+    expect(estimateSec(s.items, 5)).toBe(45 + 25);
   });
 
   it('fige le temps de la seance une fois tout coche', () => {
@@ -86,5 +88,55 @@ describe('session', () => {
     s = catchUp(s, 300_000, settings).session;
     expect(s.finishedAt).toBe(26_000);
     expect(elapsedMs(s, 999_000)).toBe(26_000);
+  });
+
+  it('mise en place : Start lance le decompte, pas le maintien', () => {
+    const withSetup = { ...settings, setupSec: 10 };
+    let s = createSession(routine, exercises, 0, 10)!;
+    expect(s.phase).toBe('setup');
+    expect(s.remainingMs).toBe(10_000);
+    s = start(s, 0);
+    const r = catchUp(s, 30_000, withSetup);
+    // 10 s de mise en place, puis 20 s de maintien.
+    expect(r.events.map((e) => e.event)).toEqual(['go', 'step']);
+    expect(r.events.map((e) => e.at)).toEqual([10_000, 30_000]);
+  });
+
+  it('mise en place avant chaque exercice, meme en enchainement automatique', () => {
+    const withSetup = { ...settings, setupSec: 10, autoNext: true };
+    let s = start(createSession(routine, exercises, 0, 10)!, 0);
+    // 10 + 20 + 5 + 20 = 55 s : fin de A, la mise en place de B demarre seule.
+    s = catchUp(s, 55_000, withSetup).session;
+    expect(s.current).toBe(1);
+    expect(s.phase).toBe('setup');
+    expect(s.running).toBe(true);
+    expect(s.endsAt).toBe(65_000);
+  });
+
+  it('sans enchainement, l’exercice suivant attend en mise en place', () => {
+    let s = start(createSession(routine, exercises, 0, 10)!, 0);
+    s = catchUp(s, 55_000, { ...settings, setupSec: 10 }).session;
+    expect(s).toMatchObject({ current: 1, phase: 'setup', running: false, remainingMs: 10_000 });
+    expect(select(s, 0, 10).phase).toBe('setup');
+    expect(select(s, 0, 0).phase).toBe('hold');
+  });
+
+  it('on peut sauter la mise en place', () => {
+    const s = skipPrep(start(createSession(routine, exercises, 0, 10)!, 0), 3_000);
+    expect(s).toMatchObject({ phase: 'hold', running: true, endsAt: 23_000 });
+  });
+
+  it('estime la duree avec les mises en place', () => {
+    const s = createSession(routine, exercises, 0)!;
+    expect(estimateSec(s.items, 5, 10)).toBe(10 + 45 + 10 + 25);
+  });
+
+  it('reconnait le tout dernier maintien de la seance', () => {
+    let s = createSession(routine, exercises, 0)!;
+    expect(isFinalStep(s)).toBe(false);
+    s = toggleDone(s, 0);
+    expect(isFinalStep(s)).toBe(false); // B se fait des deux cotes : il reste le droit
+    s = { ...s, step: 1 };
+    expect(isFinalStep(s)).toBe(true);
   });
 });

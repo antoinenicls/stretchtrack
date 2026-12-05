@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, ChevronLeft, Plus, Share, Trash2 } from 'lucide-react';
+import { ChevronLeft, GripVertical, Plus, Share, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/store';
 import { categoryLabel } from '@/data/catalog';
 import { Button, EmptyState, Sheet, Stepper, cx, formatSec } from '@/ui/primitives';
@@ -13,6 +13,8 @@ import ExerciseNote from '@/ui/ExerciseNote';
 import ExercisePicker from '@/features/exercises/ExercisePicker';
 import { useLaunch } from '@/features/session/useLaunch';
 import ShareSheet from '@/features/share/ShareSheet';
+import { MoveBar, MoveButton, jiggleStyle } from '@/ui/Sortable';
+import { useSortable } from '@/ui/useSortable';
 import { routineEstimate } from './RoutinesPage';
 
 export default function RoutineEditorPage() {
@@ -23,13 +25,23 @@ export default function RoutineEditorPage() {
 
   const routine = useStore((s) => s.routines.find((r) => r.id === routineId));
   const exercises = useStore((s) => s.exercises);
-  const transitionSec = useStore((s) => s.settings.transitionSec);
-  const { updateRoutine, deleteRoutine, addItems, updateItem, removeItem, moveItem } = useStore.getState();
+  const settings = useStore((s) => s.settings);
+  const { updateRoutine, deleteRoutine, addItems, updateItem, removeItem, reorderItems } = useStore.getState();
   const { launch, sheet } = useLaunch();
 
   const [picking, setPicking] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [sharing, setSharing] = useState(false);
+  /** Mode « Déplacer » : cartes compactes qui fremissent, a maintenir puis glisser. */
+  const [moving, setMoving] = useState(false);
+  const { dragging, bind } = useSortable({
+    enabled: moving,
+    onMove: (from, to) => reorderItems(routineId, from, to),
+  });
+  const itemCount = routine?.items.length ?? 0;
+  useEffect(() => {
+    if (itemCount < 2) setMoving(false);
+  }, [itemCount]);
   /**
    * Exercice dont la corbeille attend un second appui. Le premier la passe au
    * rouge, le second supprime ; sans second appui, elle se desarme seule.
@@ -49,7 +61,7 @@ export default function RoutineEditorPage() {
     navigate('/');
   };
 
-  const minutes = Math.max(1, Math.round(routineEstimate(routine, exercises, transitionSec) / 60));
+  const minutes = Math.max(1, Math.round(routineEstimate(routine, exercises, settings) / 60));
 
   return (
     <div className="pb-8">
@@ -84,7 +96,49 @@ export default function RoutineEditorPage() {
       <div className="mt-4 space-y-3 px-4">
         {routine.items.length === 0 && <EmptyState title="Aucun exercice" />}
 
-        {routine.items.map((item, index) => {
+        {routine.items.length > 1 &&
+          (moving ? (
+            <MoveBar hint="Maintiens un exercice, puis fais-le glisser à sa place." onDone={() => setMoving(false)} />
+          ) : (
+            <div className="flex items-center gap-2">
+              <h2 className="min-w-0 flex-1 font-display text-[19px] font-extrabold tracking-[-0.03em]">Exercices</h2>
+              <MoveButton onClick={() => setMoving(true)} />
+            </div>
+          ))}
+
+        {moving && (
+          <ul className="space-y-2">
+            {routine.items.map((item, index) => {
+              const exercise = exercises.find((e) => e.id === item.exerciseId);
+              const { ref, onPointerDown, style } = bind(index);
+              return (
+                <li key={item.id} ref={ref} onPointerDown={onPointerDown} style={style}>
+                  <div
+                    className={cx('card flex items-center gap-3 px-4 py-3', dragging === index ? 'lifted' : 'jiggle')}
+                    style={jiggleStyle(index)}
+                  >
+                    <span className="num flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-alt text-[13px] font-bold text-ink-2">
+                      {index + 1}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-display text-[16px] font-extrabold leading-snug tracking-[-0.02em]">
+                        {exercise?.name ?? 'Exercice'}
+                      </span>
+                      <span className="num block text-[13px] text-ink-2">
+                        {formatSec(item.holdSec)}
+                        {item.reps > 1 ? ` × ${item.reps}` : ''}
+                        {exercise?.bothSides ? ' · chaque côté' : ''}
+                      </span>
+                    </span>
+                    <GripVertical size={22} strokeWidth={2.2} className="shrink-0 text-ink-3" />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {!moving && routine.items.map((item) => {
           const exercise = exercises.find((e) => e.id === item.exerciseId);
           if (!exercise) return null;
           return (
@@ -102,24 +156,6 @@ export default function RoutineEditorPage() {
                 <div className="-mr-2 -mt-1 flex shrink-0">
                   <button
                     type="button"
-                    aria-label="Monter"
-                    disabled={index === 0}
-                    onClick={() => moveItem(routine.id, item.id, -1)}
-                    className="pressable flex h-10 w-9 items-center justify-center text-ink-3 disabled:opacity-30"
-                  >
-                    <ArrowUp size={18} strokeWidth={2.4} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Descendre"
-                    disabled={index === routine.items.length - 1}
-                    onClick={() => moveItem(routine.id, item.id, 1)}
-                    className="pressable flex h-10 w-9 items-center justify-center text-ink-3 disabled:opacity-30"
-                  >
-                    <ArrowDown size={18} strokeWidth={2.4} />
-                  </button>
-                  <button
-                    type="button"
                     aria-label={armed === item.id ? `Confirmer : retirer ${exercise.name}` : `Retirer ${exercise.name}`}
                     onClick={() => {
                       if (armed === item.id) {
@@ -130,7 +166,7 @@ export default function RoutineEditorPage() {
                       }
                     }}
                     className={cx(
-                      'pressable ml-0.5 flex h-10 items-center justify-center gap-1 rounded-xl transition-all duration-200',
+                      'pressable flex h-10 items-center justify-center gap-1 rounded-xl transition-all duration-200',
                       armed === item.id ? 'bg-red-500 px-2.5 text-white' : 'w-9 text-red-500',
                     )}
                   >
@@ -178,27 +214,31 @@ export default function RoutineEditorPage() {
           );
         })}
 
-        <Button variant="tinted" full onClick={() => setPicking(true)}>
-          <Plus size={18} strokeWidth={2.6} />
-          Ajouter des exercices
-        </Button>
+        {!moving && (
+          <Button variant="tinted" full onClick={() => setPicking(true)}>
+            <Plus size={18} strokeWidth={2.6} />
+            Ajouter des exercices
+          </Button>
+        )}
 
-        {routine.items.length > 0 && (
+        {!moving && routine.items.length > 0 && (
           <Button full className="min-h-[52px] text-[16px]" onClick={() => launch(routine)}>
             Lancer la séance
           </Button>
         )}
 
-        {routine.items.length > 0 && (
+        {!moving && routine.items.length > 0 && (
           <Button variant="tinted" full onClick={() => setSharing(true)}>
             <Share size={17} strokeWidth={2.3} />
             Partager cette séance
           </Button>
         )}
 
-        <Button variant="danger" full onClick={() => setConfirmDelete(true)}>
-          Supprimer la séance
-        </Button>
+        {!moving && (
+          <Button variant="danger" full onClick={() => setConfirmDelete(true)}>
+            Supprimer la séance
+          </Button>
+        )}
       </div>
 
       <ExercisePicker open={picking} onClose={() => setPicking(false)} onPick={(ids) => addItems(routine.id, ids)} />

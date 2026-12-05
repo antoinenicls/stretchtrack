@@ -3,14 +3,28 @@
  * bouton Start / Pause, et la liste a cocher dessous.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Check, ChevronLeft, Pause, Play, RotateCcw, SkipForward, Vibrate, VibrateOff, Volume2, VolumeX } from 'lucide-react';
+import {
+  Check,
+  ChevronLeft,
+  Pause,
+  Play,
+  RotateCcw,
+  SkipForward,
+  Vibrate,
+  VibrateOff,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { useStore } from '@/store/store';
 import * as engine from '@/lib/session';
-import { tap } from '@/lib/feedback';
-import { canVibrate } from '@/lib/platform';
+import { playFinale, preview, tap } from '@/lib/feedback';
+import { dayStreak } from '@/lib/streak';
+import { canVibrate, isIOS } from '@/lib/platform';
 import { Button, Sheet, cx } from '@/ui/primitives';
+import Confetti from '@/ui/Confetti';
+import Flame from '@/ui/Flame';
 import type { Session, SessionItem } from '@/types';
 
 /** Heure courante, rafraichie tant que le chrono tourne. */
@@ -41,6 +55,7 @@ function itemSummary(item: SessionItem): string {
 }
 
 function phaseLabel(session: Session, item: SessionItem): string {
+  if (session.phase === 'setup') return 'Mets-toi en place';
   if (session.phase === 'prep') {
     return item.bothSides && session.step % 2 === 1 ? 'Change de côté' : 'Prépare-toi';
   }
@@ -54,6 +69,19 @@ export default function SessionPage() {
   const navigate = useNavigate();
   const now = useNow(session !== null && !engine.isFinished(session));
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const finishedNow = session !== null && engine.isFinished(session);
+
+  // Confettis a la fin : quand elle arrive sous nos yeux, ou si on revient sur
+  // l'ecran juste apres (la seance s'est terminee pendant qu'on etait ailleurs).
+  const [confetti, setConfetti] = useState(0);
+  const wasFinished = useRef<boolean | null>(null);
+  useEffect(() => {
+    const before = wasFinished.current;
+    wasFinished.current = finishedNow;
+    if (!finishedNow) return;
+    const recent = session?.finishedAt !== undefined && Date.now() - session.finishedAt < 60_000;
+    if (before === false || (before === null && recent)) setConfetti((n) => n + 1);
+  }, [finishedNow, session?.finishedAt]);
 
   if (!session) return <Navigate to="/" replace />;
 
@@ -64,11 +92,18 @@ export default function SessionPage() {
   const duration = engine.phaseDurationMs(session, settings) || 1;
   const progress = Math.min(1, Math.max(0, 1 - remaining / duration));
   const steps = engine.stepsOf(item);
-  const isPrep = session.phase === 'prep';
+  const isPrep = session.phase !== 'hold';
+  const setupSec = settings.setupSec;
+  // Pas encore lance : on rappelle de monter le volume avant le premier maintien.
+  const notStarted = !session.running && doneCount === 0 && session.step === 0 && remaining >= duration;
 
   const update = (fn: (s: Session) => Session) => {
     const current = useStore.getState().session;
-    if (current) setSession(fn(current));
+    if (!current) return;
+    const next = fn(current);
+    setSession(next);
+    // Derniere case cochee a la main : la fanfare, tout de suite.
+    if (!engine.isFinished(current) && engine.isFinished(next)) playFinale(settings.sound, settings.vibration);
   };
 
   const toggleRun = () => {
@@ -123,18 +158,7 @@ export default function SessionPage() {
 
       {/* Exercice du moment */}
       {finished ? (
-        <section className="mx-4 mt-6 flex flex-col items-center rounded-card bg-done-soft px-6 py-10 text-center">
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-done text-white animate-pr-pop">
-            <Check size={34} strokeWidth={3} />
-          </span>
-          <p className="mt-4 font-display text-[24px] font-black tracking-[-0.03em]">Séance terminée</p>
-          <p className="num mt-1 text-[15px] text-ink-2">
-            {session.items.length} exercices · {clock(engine.elapsedMs(session, now))}
-          </p>
-          <Button variant="success" className="mt-6 min-w-[200px]" onClick={end}>
-            Terminer
-          </Button>
-        </section>
+        <FinishedCard session={session} now={now} onEnd={end} />
       ) : (
         <section className="px-4 pt-5 text-center">
           <p className="font-display text-[24px] font-black leading-tight tracking-[-0.03em]">{item.name}</p>
@@ -180,6 +204,20 @@ export default function SessionPage() {
             </span>
           </button>
 
+          {/* Mise en place ou pause en cours : on peut commencer sans attendre. */}
+          {isPrep && session.running && (
+            <button
+              type="button"
+              onClick={() => {
+                tap();
+                update((s) => engine.skipPrep(s, Date.now()));
+              }}
+              className="pressable mx-auto mt-1 flex min-h-[40px] items-center px-4 font-display text-[14px] font-bold text-accent"
+            >
+              Je suis prêt, on commence
+            </button>
+          )}
+
           {steps > 1 && (
             <div className="mt-3 flex justify-center gap-1.5" aria-label={`Maintien ${session.step + 1} sur ${steps}`}>
               {Array.from({ length: steps }, (_, i) => (
@@ -198,7 +236,7 @@ export default function SessionPage() {
             <button
               type="button"
               aria-label="Recommencer"
-              onClick={() => update(engine.restartStep)}
+              onClick={() => update((s) => engine.restartStep(s, setupSec))}
               className="pressable flex h-14 w-14 items-center justify-center rounded-full bg-alt text-ink-2 active:bg-line-2"
             >
               <RotateCcw size={22} strokeWidth={2.4} />
@@ -223,7 +261,7 @@ export default function SessionPage() {
               aria-label="Valider et passer au suivant"
               onClick={() => {
                 tap();
-                update((s) => engine.toggleDone(s, s.current));
+                update((s) => engine.toggleDone(s, s.current, Date.now(), setupSec));
               }}
               className="pressable flex h-14 w-14 items-center justify-center rounded-full bg-done-soft text-done active:bg-done-border"
             >
@@ -239,6 +277,15 @@ export default function SessionPage() {
               iconOff={<VolumeX size={16} strokeWidth={2.4} />}
               label="Son"
             />
+            {settings.sound && (
+              <button
+                type="button"
+                onClick={() => preview(settings.chimeId, isIOS && settings.ignoreSilentSwitch)}
+                className="pressable flex min-h-[36px] items-center rounded-pill bg-alt px-3.5 text-[13px] font-semibold text-ink-2"
+              >
+                Tester
+              </button>
+            )}
             {/* Sur iPhone la vibration n'existe pas : un bouton qui ne fait rien tromperait. */}
             {canVibrate && (
               <QuickToggle
@@ -250,6 +297,11 @@ export default function SessionPage() {
               />
             )}
           </div>
+          {settings.sound && notStarted && (
+            <p className="mx-auto mt-3 max-w-[34ch] text-[12px] leading-snug text-ink-3">
+              Monte le volume de ton téléphone : une app web ne peut pas le régler à ta place. « Tester » pour vérifier.
+            </p>
+          )}
         </section>
       )}
 
@@ -267,7 +319,7 @@ export default function SessionPage() {
                   type="button"
                   onClick={() => {
                     tap();
-                    update((s) => engine.toggleDone(s, i));
+                    update((s) => engine.toggleDone(s, i, Date.now(), setupSec));
                   }}
                   aria-label={it.done ? `Décocher ${it.name}` : `Cocher ${it.name}`}
                   aria-pressed={it.done}
@@ -284,7 +336,7 @@ export default function SessionPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => update((s) => engine.select(s, i))}
+                  onClick={() => update((s) => engine.select(s, i, setupSec))}
                   className="min-w-0 flex-1 py-2.5 text-left"
                 >
                   <span
@@ -303,6 +355,8 @@ export default function SessionPage() {
         </ul>
       </section>
 
+      <Confetti fire={confetti} />
+
       <Sheet open={confirmEnd} onClose={() => setConfirmEnd(false)} title="Terminer la séance ?">
         <div className="space-y-2 pb-2">
           <p className="num pb-1 text-[15px] text-ink-2">
@@ -317,6 +371,50 @@ export default function SessionPage() {
         </div>
       </Sheet>
     </div>
+  );
+}
+
+/**
+ * Fin de seance : bravo, le temps, et la flamme avec cette seance comptee
+ * (elle n'entre dans l'historique qu'au « Terminer », mais elle est faite).
+ */
+function FinishedCard({ session, now, onEnd }: { session: Session; now: number; onEnd: () => void }) {
+  const history = useStore((s) => s.history);
+  const goal = useStore((s) => s.settings.dailyGoal);
+  const at = session.finishedAt ?? now;
+  const streak = useMemo(() => dayStreak([...history.map((h) => h.at), at], goal, new Date(Math.max(at, now))), [history, at, goal, now]);
+
+  return (
+    <section className="mx-4 mt-6 flex flex-col items-center rounded-card bg-done-soft px-6 py-9 text-center">
+      <span className="flex h-16 w-16 items-center justify-center rounded-full bg-done text-white animate-pr-pop">
+        <Check size={34} strokeWidth={3} />
+      </span>
+      <p className="mt-4 font-display text-[26px] font-black tracking-[-0.03em]">Bravo !</p>
+      <p className="num mt-1 text-[15px] text-ink-2">
+        Séance terminée · {session.items.length} exercice{session.items.length > 1 ? 's' : ''} ·{' '}
+        {clock(engine.elapsedMs(session, now))}
+      </p>
+
+      <div className="mt-5 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-sm animate-scale-in">
+        <Flame state={streak.todayDone ? 'lit' : streak.current > 0 ? 'pending' : 'out'} />
+        <div className="text-left">
+          <p className="num font-display text-[22px] font-black leading-none text-orange-600">
+            {streak.current} jour{streak.current > 1 ? 's' : ''}
+          </p>
+          <p className="mt-1 text-[13px] leading-snug text-ink-2">
+            {streak.todayDone
+              ? streak.current > 1
+                ? 'd’affilée, journée cochée'
+                : 'Journée cochée, la flamme est allumée'
+              : `Encore ${streak.remaining} séance${streak.remaining > 1 ? 's' : ''} pour cocher la journée`}
+          </p>
+        </div>
+      </div>
+
+      <Button variant="success" className="mt-6 min-w-[200px]" onClick={onEnd}>
+        Terminer
+      </Button>
+    </section>
   );
 }
 

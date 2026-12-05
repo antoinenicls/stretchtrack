@@ -46,6 +46,19 @@ export interface RoutineItem {
   notes: string;
 }
 
+/** Une seance terminee, pour le calendrier et la flamme. */
+export interface DoneSession {
+  id: string;
+  routineId: string;
+  /** Nom au moment de la seance : la seance peut etre renommee ou supprimee depuis. */
+  name: string;
+  /** Heure de fin. */
+  at: number;
+  /** Duree, 0 si inconnue (seances reprises d'avant l'historique). */
+  durationMs: number;
+  exercises: number;
+}
+
 export interface Routine {
   id: string;
   name: string;
@@ -61,6 +74,10 @@ export interface Settings {
   vibration: boolean;
   /** Pause entre deux repetitions (ou deux cotes). 0 = on enchaine. */
   transitionSec: number;
+  /** Mise en place avant chaque exercice, le premier compris. 0 = aucune. */
+  setupSec: number;
+  /** Seances a terminer dans la journee pour la cocher au calendrier. */
+  dailyGoal: number;
   /** A la fin d'un exercice, le suivant demarre seul. */
   autoNext: boolean;
   keepAwake: boolean;
@@ -80,7 +97,11 @@ export interface SessionItem {
   done: boolean;
 }
 
-export type Phase = 'hold' | 'prep';
+/**
+ * `setup` : mise en place avant un exercice (le temps de prendre la position).
+ * `prep` : courte pause entre deux repetitions ou deux cotes.
+ */
+export type Phase = 'hold' | 'prep' | 'setup';
 
 export interface Session {
   routineId: string;

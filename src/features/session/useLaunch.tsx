@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '@/store/store';
-import { createSession } from '@/lib/session';
+import { createSession, isFinished } from '@/lib/session';
 import { Button, Sheet } from '@/ui/primitives';
 import type { Routine } from '@/types';
 
@@ -14,8 +14,8 @@ export function useLaunch(): { launch: (routine: Routine) => void; sheet: ReactN
   const [conflict, setConflict] = useState<Routine | null>(null);
 
   const go = (routine: Routine) => {
-    const { exercises, setSession } = useStore.getState();
-    const session = createSession(routine, exercises, Date.now());
+    const { exercises, setSession, settings } = useStore.getState();
+    const session = createSession(routine, exercises, Date.now(), settings.setupSec);
     if (!session) return;
     setSession(session);
     navigate('/seance');
@@ -23,6 +23,12 @@ export function useLaunch(): { launch: (routine: Routine) => void; sheet: ReactN
 
   const launch = (routine: Routine) => {
     const current = useStore.getState().session;
+    // Seance precedente finie mais jamais fermee : on l'enregistre, rien a demander.
+    if (current && isFinished(current)) {
+      useStore.getState().finishSession();
+      go(routine);
+      return;
+    }
     if (!current) go(routine);
     else if (current.routineId === routine.id) navigate('/seance');
     else setConflict(routine);

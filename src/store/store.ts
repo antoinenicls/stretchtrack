@@ -10,7 +10,8 @@ import { persist } from 'zustand/middleware';
 import { FALLBACK_CATEGORY, RECATEGORIZED, SEED_EXERCISES, SEED_ROUTINES, isCategory } from '@/data/catalog';
 import * as engine from '@/lib/session';
 import { CHANGELOG } from '@/data/changelog';
-import type { Exercise, Routine, RoutineItem, Session, Settings } from '@/types';
+import { moveIndex } from '@/lib/streak';
+import type { DoneSession, Exercise, Routine, RoutineItem, Session, Settings } from '@/types';
 
 export const DEFAULT_SETTINGS: Settings = {
   sound: true,
@@ -18,6 +19,8 @@ export const DEFAULT_SETTINGS: Settings = {
   countdownBeeps: true,
   vibration: true,
   transitionSec: 5,
+  setupSec: 10,
+  dailyGoal: 1,
   autoNext: false,
   keepAwake: true,
   ignoreSilentSwitch: true,
@@ -36,6 +39,36 @@ export function migrateExercises(exercises: Exercise[]): Exercise[] {
   });
 }
 
+/**
+ * v2 -> v3 : historique des seances, pour le calendrier et la flamme.
+ *
+ * Avant, seule la DERNIERE fois de chaque seance etait notee (`lastDoneAt`).
+ * On en fait une premiere entree d'historique par seance : le calendrier ne
+ * part pas vide pour qui utilisait deja l'app. Rien n'est retire ni reecrit :
+ * `lastDoneAt` reste en place.
+ */
+export function historyFromRoutines(routines: Routine[]): DoneSession[] {
+  return routines
+    .filter((r) => typeof r.lastDoneAt === 'number')
+    .map((r) => ({
+      id: `reprise-${r.id}`,
+      routineId: r.id,
+      name: r.name,
+      at: r.lastDoneAt!,
+      durationMs: 0,
+      exercises: r.items.length,
+    }))
+    .sort((a, b) => a.at - b.at);
+}
+
+/** Migration de l'etat enregistre, version par version. N'efface rien. */
+export function migratePersisted(persisted: unknown, version: number): unknown {
+  const p = (persisted ?? {}) as Partial<State>;
+  if (version < 2 && Array.isArray(p.exercises)) p.exercises = migrateExercises(p.exercises);
+  if (version < 3 && !Array.isArray(p.history)) p.history = historyFromRoutines(Array.isArray(p.routines) ? p.routines : []);
+  return p;
+}
+
 export function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 }
@@ -49,6 +82,8 @@ interface State {
   whatsNewSeen: string[];
   /** Date ou l'invitation a installer l'app a ete ecartee (Safari iOS). */
   installPromptDismissedAt: number | null;
+  /** Seances terminees, de la plus ancienne a la plus recente. */
+  history: DoneSession[];
 
   saveExercise: (exercise: Exercise) => void;
   deleteExercise: (id: string) => void;
@@ -58,16 +93,17 @@ interface State {
   deleteRoutine: (id: string) => void;
   /** Copie placee juste sous l'originale. Renvoie l'id de la copie. */
   duplicateRoutine: (id: string) => string | null;
-  moveRoutine: (id: string, direction: -1 | 1) => void;
+  /** Glisser-deposer : la seance `from` prend la place `to`. */
+  reorderRoutines: (from: number, to: number) => void;
   addItems: (routineId: string, exerciseIds: string[]) => void;
   updateItem: (routineId: string, itemId: string, patch: Partial<Omit<RoutineItem, 'id'>>) => void;
   removeItem: (routineId: string, itemId: string) => void;
-  moveItem: (routineId: string, itemId: string, direction: -1 | 1) => void;
+  reorderItems: (routineId: string, from: number, to: number) => void;
 
   updateSettings: (patch: Partial<Settings>) => void;
 
   setSession: (session: Session | null) => void;
-  /** Termine la seance et note la date sur son modele. */
+  /** Termine la seance ; si tout est fait, la note au calendrier. */
   finishSession: () => void;
   markWhatsNewSeen: () => void;
   dismissInstallPrompt: () => void;
@@ -85,6 +121,7 @@ export const useStore = create<State>()(
       // Installation neuve : tout est deja « vu », il n'y a rien de nouveau pour elle.
       whatsNewSeen: CHANGELOG.map((e) => e.id),
       installPromptDismissedAt: null,
+      history: [],
 
       saveExercise: (exercise) =>
         set((s) => ({
@@ -125,15 +162,7 @@ export const useStore = create<State>()(
         return copy.id;
       },
 
-      moveRoutine: (id, direction) =>
-        set((s) => {
-          const i = s.routines.findIndex((r) => r.id === id);
-          const j = i + direction;
-          if (i < 0 || j < 0 || j >= s.routines.length) return s;
-          const routines = [...s.routines];
-          [routines[i], routines[j]] = [routines[j]!, routines[i]!];
-          return { routines };
-        }),
+      reorderRoutines: (from, to) => set((s) => ({ routines: moveIndex(s.routines, from, to) })),
 
       addItems: (routineId, exerciseIds) => {
         const { exercises } = get();
@@ -162,17 +191,9 @@ export const useStore = create<State>()(
           ),
         })),
 
-      moveItem: (routineId, itemId, direction) =>
+      reorderItems: (routineId, from, to) =>
         set((s) => ({
-          routines: s.routines.map((r) => {
-            if (r.id !== routineId) return r;
-            const i = r.items.findIndex((it) => it.id === itemId);
-            const j = i + direction;
-            if (i < 0 || j < 0 || j >= r.items.length) return r;
-            const items = [...r.items];
-            [items[i], items[j]] = [items[j]!, items[i]!];
-            return { ...r, items };
-          }),
+          routines: s.routines.map((r) => (r.id === routineId ? { ...r, items: moveIndex(r.items, from, to) } : r)),
         })),
 
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
@@ -190,23 +211,30 @@ export const useStore = create<State>()(
       finishSession: () => {
         const { session } = get();
         if (!session) return;
-        const now = Date.now();
+        if (!engine.isFinished(session)) {
+          set({ session: null });
+          return;
+        }
+        const at = session.finishedAt ?? Date.now();
+        const done: DoneSession = {
+          id: uid(),
+          routineId: session.routineId,
+          name: session.name,
+          at,
+          durationMs: engine.elapsedMs(session, at),
+          exercises: session.items.length,
+        };
         set((s) => ({
           session: null,
-          routines: engine.isFinished(session)
-            ? s.routines.map((r) => (r.id === session.routineId ? { ...r, lastDoneAt: now } : r))
-            : s.routines,
+          history: [...s.history, done],
+          routines: s.routines.map((r) => (r.id === session.routineId ? { ...r, lastDoneAt: at } : r)),
         }));
       },
     }),
     {
       name: 'stretchtrack',
-      version: 2,
-      migrate: (persisted, version) => {
-        const p = (persisted ?? {}) as Partial<State>;
-        if (version < 2 && Array.isArray(p.exercises)) p.exercises = migrateExercises(p.exercises);
-        return p as State;
-      },
+      version: 3,
+      migrate: (persisted, version) => migratePersisted(persisted, version) as State,
       merge: mergePersisted,
     },
   ),

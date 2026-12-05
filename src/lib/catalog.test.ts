@@ -38,7 +38,7 @@ describe('seances', () => {
     expect(after[1]!.name).toBe(`${first.name} (copie)`);
     expect(after[1]!.items.map((i) => i.exerciseId)).toEqual(first.items.map((i) => i.exerciseId));
     expect(after[1]!.items.some((i) => first.items.some((f) => f.id === i.id))).toBe(false);
-    useStore.getState().moveRoutine(copyId, -1);
+    useStore.getState().reorderRoutines(1, 0);
     expect(useStore.getState().routines[0]!.id).toBe(copyId);
   });
 });

@@ -19,7 +19,7 @@
  * reglage.
  */
 
-import { chimeDurationSec, restChimeSample, type ChimeId } from './restChime';
+import { FINALE, chimeDurationSec, chimeSample, getChime, type Chime, type ChimeId } from './restChime';
 import { isIOS } from './platform';
 
 /* -------------------------------------------------------------------------- */
@@ -159,21 +159,21 @@ export function primeAudio(): void {
 
 const buffers = new Map<string, AudioBuffer>();
 
-function chimeBuffer(c: AudioContext, id: ChimeId): AudioBuffer {
-  const key = `${id}@${c.sampleRate}`;
+function chimeBuffer(c: AudioContext, chime: Chime): AudioBuffer {
+  const key = `${chime.id}@${c.sampleRate}`;
   const known = buffers.get(key);
   if (known) return known;
-  const frames = Math.ceil(chimeDurationSec(id) * c.sampleRate);
+  const frames = Math.ceil(chime.durationSec * c.sampleRate);
   const buffer = c.createBuffer(1, frames, c.sampleRate);
   const data = buffer.getChannelData(0);
-  for (let i = 0; i < frames; i += 1) data[i] = restChimeSample(i / c.sampleRate, id);
+  for (let i = 0; i < frames; i += 1) data[i] = chimeSample(chime, i / c.sampleRate);
   buffers.set(key, buffer);
   return buffer;
 }
 
-function playChime(c: AudioContext, at: number, id: ChimeId): AudioScheduledSourceNode {
+function playChime(c: AudioContext, at: number, chime: Chime): AudioScheduledSourceNode {
   const source = c.createBufferSource();
-  source.buffer = chimeBuffer(c, id);
+  source.buffer = chimeBuffer(c, chime);
   source.connect(c.destination);
   source.start(at);
   return source;
@@ -195,13 +195,21 @@ function playBlip(c: AudioContext, at: number, hz: number, gainPeak = 0.25, dur 
 
 /* -------------------------------------------------------------------------- */
 
-export type CueKind = 'hold' | 'prep';
+/** `final` : le tout dernier maintien, dont la fin termine la seance. */
+export type CueKind = 'hold' | 'prep' | 'final';
 
 interface CueOptions {
   sound: boolean;
   chimeId: ChimeId;
   countdownBeeps: boolean;
 }
+
+/**
+ * Volume des bips. Au plus haut sans saturer : le Web Audio ne peut pas monter
+ * le volume du telephone, il ne peut que remplir au maximum ce qu'il laisse.
+ */
+const BLIP_GAIN = 0.5;
+const TOP_GAIN = 0.7;
 
 let pending: { node: AudioScheduledSourceNode; at: number }[] = [];
 /** Heure audio du signal de fin de la phase en cours. */
@@ -233,8 +241,11 @@ function stopKeepAlive(): void {
 }
 
 function playEnd(c: AudioContext, at: number, kind: CueKind, opts: CueOptions): AudioScheduledSourceNode {
-  // Fin d'un maintien : la sonnerie choisie. Fin d'une pause : un « top » aigu.
-  return kind === 'hold' ? playChime(c, at, opts.chimeId) : playBlip(c, at, 1568, 0.35, 0.18);
+  // Fin d'un maintien : la sonnerie choisie. Fin d'une pause ou d'une mise en
+  // place : un « top » aigu. Fin de la seance : la fanfare, qu'on n'entend
+  // nulle part ailleurs.
+  if (kind === 'final') return playChime(c, at, FINALE);
+  return kind === 'hold' ? playChime(c, at, getChime(opts.chimeId)) : playBlip(c, at, 1568, TOP_GAIN, 0.18);
 }
 
 /**
@@ -273,7 +284,7 @@ export async function scheduleCues(endsAt: number, kind: CueKind, opts: CueOptio
   if (opts.countdownBeeps) {
     for (const k of [3, 2, 1]) {
       const t = at - k;
-      if (t > c.currentTime) pending.push({ node: playBlip(c, t, 880, 0.18), at: t });
+      if (t > c.currentTime) pending.push({ node: playBlip(c, t, 880, BLIP_GAIN), at: t });
     }
   }
   pending.push({ node: playEnd(c, at, kind, opts), at });
@@ -290,7 +301,7 @@ export const LATE_MS = 10_000;
  */
 export function phaseEnded(kind: CueKind, lateMs: number, vibration: boolean): void {
   if (lateMs > LATE_MS) return;
-  if (vibration) navigator.vibrate?.(kind === 'hold' ? [200, 100, 200] : 80);
+  if (vibration) navigator.vibrate?.(kind === 'final' ? [150, 80, 150, 80, 400] : kind === 'hold' ? [200, 100, 200] : 80);
 
   const c = ctx;
   if (c && mainCue && mainCueAt !== null && c.currentTime < mainCueAt - 0.05) {
@@ -316,7 +327,19 @@ export function preview(id: ChimeId, ignoreSilent = false): void {
     }, (chimeDurationSec(id) + 0.5) * 1000);
   }
   void wake(true).then((c) => {
-    if (c) playChime(c, c.currentTime, id);
+    if (c) playChime(c, c.currentTime, getChime(id));
+  });
+}
+
+/**
+ * Fanfare de fin, tout de suite : seance terminee a la main (derniere case
+ * cochee). Quand c'est le chrono qui la termine, elle est deja programmee.
+ */
+export function playFinale(sound: boolean, vibration: boolean): void {
+  if (vibration) navigator.vibrate?.([150, 80, 150, 80, 400]);
+  if (!sound) return;
+  void wake(true).then((c) => {
+    if (c) playChime(c, c.currentTime, FINALE);
   });
 }
 

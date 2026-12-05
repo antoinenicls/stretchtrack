@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ChevronRight, Copy, Pencil, Share, Trash2 } from 'lucide-react';
+import { ArrowUpDown, ChevronRight, Copy, Pencil, Share, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '@/store/store';
 import { Button, Sheet, cx } from '@/ui/primitives';
@@ -51,15 +51,17 @@ export default function RoutineMenu({
   routine,
   onClose,
   onShare,
+  onMove,
 }: {
   /** Null : feuille fermee. */
   routine: Routine | null;
   onClose: () => void;
   onShare: (routine: Routine) => void;
+  /** Passe la liste en mode « Déplacer ». */
+  onMove: () => void;
 }) {
   const navigate = useNavigate();
-  const { duplicateRoutine, moveRoutine, deleteRoutine } = useStore.getState();
-  const index = useStore((s) => (routine ? s.routines.findIndex((r) => r.id === routine.id) : -1));
+  const { duplicateRoutine, deleteRoutine } = useStore.getState();
   const count = useStore((s) => s.routines.length);
   const [confirming, setConfirming] = useState(false);
 
@@ -114,31 +116,16 @@ export default function RoutineMenu({
           </li>
         )}
         {count > 1 && (
-          <li className="flex items-center gap-3 rounded-xl border border-line px-3 py-2">
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold">Place dans la liste</span>
-              <span className="num block text-[12px] text-ink-2">
-                {index + 1} sur {count}
-              </span>
-            </span>
-            <button
-              type="button"
-              aria-label="Monter"
-              disabled={index <= 0}
-              onClick={() => moveRoutine(r.id, -1)}
-              className="pressable flex h-11 w-11 items-center justify-center rounded-xl bg-alt text-ink-2 active:bg-line-2 disabled:opacity-30"
-            >
-              <ArrowUp size={19} strokeWidth={2.4} />
-            </button>
-            <button
-              type="button"
-              aria-label="Descendre"
-              disabled={index >= count - 1}
-              onClick={() => moveRoutine(r.id, 1)}
-              className="pressable flex h-11 w-11 items-center justify-center rounded-xl bg-alt text-ink-2 active:bg-line-2 disabled:opacity-30"
-            >
-              <ArrowDown size={19} strokeWidth={2.4} />
-            </button>
+          <li>
+            <MenuRow
+              icon={<ArrowUpDown size={19} strokeWidth={2.3} />}
+              label="Déplacer"
+              hint="Change l’ordre de tes séances en les faisant glisser."
+              onClick={() => {
+                onClose();
+                onMove();
+              }}
+            />
           </li>
         )}
         <li className="pt-2">

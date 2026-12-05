@@ -46,7 +46,7 @@ interface ChimeStrike {
 }
 
 export interface Chime {
-  id: ChimeId;
+  id: ChimeId | 'finale';
   label: string;
   /** Ce qu'on entend, en quelques mots. Affiche sous le nom dans les reglages. */
   hint: string;
@@ -57,7 +57,8 @@ export interface Chime {
   strikes: ChimeStrike[];
 }
 
-export const CHIMES: Chime[] = [
+/** Les sonneries qu'on peut choisir pour la fin d'un maintien. */
+export const CHIMES: (Chime & { id: ChimeId })[] = [
   {
     id: 'cloche',
     label: 'Cloche',
@@ -138,6 +139,38 @@ export const CHIMES: Chime[] = [
 
 export const DEFAULT_CHIME: ChimeId = 'cloche';
 
+/**
+ * Fin de SEANCE. Volontairement absente de `CHIMES` : on ne peut pas la
+ * choisir comme sonnerie de maintien, donc quand on l'entend, c'est fini.
+ *
+ * Quatre notes qui montent (do, mi, sol, do), puis l'accord tenu : une petite
+ * fanfare de victoire. Plus longue et plus ample que toutes les sonneries de
+ * maintien, pour qu'on ne puisse pas la confondre avec elles.
+ */
+export const FINALE: Chime = {
+  id: 'finale',
+  label: 'Fin de séance',
+  hint: 'Fanfare de fin',
+  baseHz: 784,
+  attackSec: 0.004,
+  durationSec: 2.2,
+  partials: [
+    { ratio: 1, gain: 1, decaySec: 0.7 },
+    { ratio: 2, gain: 0.42, decaySec: 0.4 },
+    { ratio: 3, gain: 0.2, decaySec: 0.22 },
+    { ratio: 4.2, gain: 0.08, decaySec: 0.12 },
+  ],
+  strikes: [
+    { atSec: 0, gain: 0.8, ratio: 1 },
+    { atSec: 0.13, gain: 0.85, ratio: 1.26 },
+    { atSec: 0.26, gain: 0.9, ratio: 1.5 },
+    { atSec: 0.42, gain: 1, ratio: 2 },
+    // L'accord final, frappe d'un coup sous la note haute.
+    { atSec: 0.42, gain: 0.55, ratio: 1.26 },
+    { atSec: 0.42, gain: 0.5, ratio: 1.5 },
+  ],
+};
+
 /** La sonnerie demandee, ou celle par defaut si l'identifiant ne dit rien. */
 export function getChime(id: ChimeId | undefined): Chime {
   return CHIMES.find((c) => c.id === id) ?? CHIMES[0]!;
@@ -161,7 +194,7 @@ const PEAK = 0.85;
  * aussi ce qui met les quatre sonneries au meme volume : sans ca, en changer
  * reviendrait a changer le volume.
  */
-const scales = new Map<ChimeId, number>();
+const scales = new Map<Chime['id'], number>();
 
 function normalization(chime: Chime): number {
   const connu = scales.get(chime.id);
@@ -211,9 +244,13 @@ function rawChime(chime: Chime, t: number): number {
   return restant < RELEASE_SEC ? value * Math.max(0, restant / RELEASE_SEC) : value;
 }
 
-/** Amplitude de la sonnerie a l'instant `t`, en secondes depuis son debut. */
-export function restChimeSample(t: number, id?: ChimeId): number {
-  const chime = getChime(id);
+/** Amplitude d'un son a l'instant `t`, en secondes depuis son debut. */
+export function chimeSample(chime: Chime, t: number): number {
   if (t < 0 || t > chime.durationSec) return 0;
   return rawChime(chime, t) * normalization(chime);
+}
+
+/** Amplitude de la sonnerie a l'instant `t`, en secondes depuis son debut. */
+export function restChimeSample(t: number, id?: ChimeId): number {
+  return chimeSample(getChime(id), t);
 }

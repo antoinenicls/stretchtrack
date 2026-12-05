@@ -145,6 +145,22 @@ export default function SettingsPage() {
           <Card className="divide-y divide-line">
             <div className="flex min-h-[56px] items-center gap-3 px-4 py-2">
               <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold">Mise en place</span>
+                <span className="block text-[13px] text-ink-2">Avant chaque exercice, pour prendre la position</span>
+              </span>
+              <Stepper
+                label="Mise en place"
+                value={settings.setupSec}
+                step={5}
+                min={0}
+                max={60}
+                format={(v) => (v === 0 ? 'Aucune' : formatSec(v))}
+                unit="s"
+                onChange={(setupSec) => update({ setupSec })}
+              />
+            </div>
+            <div className="flex min-h-[56px] items-center gap-3 px-4 py-2">
+              <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-semibold">Pause</span>
                 <span className="block text-[13px] text-ink-2">Entre répétitions et côtés</span>
               </span>
@@ -160,7 +176,7 @@ export default function SettingsPage() {
             </div>
             <Toggle
               label="Enchaîner les exercices"
-              hint="Le suivant démarre seul"
+              hint="La mise en place du suivant démarre seule"
               checked={settings.autoNext}
               onChange={(autoNext) => update({ autoNext })}
             />

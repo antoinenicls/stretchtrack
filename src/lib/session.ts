@@ -25,7 +25,19 @@ export function stepLabel(item: SessionItem, step: number): string {
 export function phaseDurationMs(session: Session, settings: Settings): number {
   const item = session.items[session.current];
   if (!item) return 0;
+  if (session.phase === 'setup') return settings.setupSec * 1000;
   return session.phase === 'prep' ? settings.transitionSec * 1000 : item.holdSec * 1000;
+}
+
+/**
+ * Debut d'un exercice, chrono arrete : la mise en place s'il y en a une, sinon
+ * directement le maintien. Appuyer sur Start lance alors le decompte de mise
+ * en place, pas le maintien : on a le temps de se mettre en position.
+ */
+function fresh(item: SessionItem, setupSec: number): Pick<Session, 'step' | 'phase' | 'running' | 'endsAt' | 'remainingMs'> {
+  return setupSec > 0
+    ? { step: 0, phase: 'setup', running: false, endsAt: null, remainingMs: setupSec * 1000 }
+    : { step: 0, phase: 'hold', running: false, endsAt: null, remainingMs: item.holdSec * 1000 };
 }
 
 export function remainingMs(session: Session, now: number): number {
@@ -33,18 +45,21 @@ export function remainingMs(session: Session, now: number): number {
   return session.remainingMs;
 }
 
-/** Duree totale estimee d'une seance, transitions comprises. */
-export function estimateSec(items: Pick<SessionItem, 'holdSec' | 'reps' | 'bothSides'>[], transitionSec: number): number {
+/** Duree totale estimee d'une seance : mises en place et pauses comprises. */
+export function estimateSec(
+  items: Pick<SessionItem, 'holdSec' | 'reps' | 'bothSides'>[],
+  transitionSec: number,
+  setupSec = 0,
+): number {
   let total = 0;
-  items.forEach((item, i) => {
+  for (const item of items) {
     const steps = stepsOf(item);
-    total += steps * item.holdSec + (steps - 1) * transitionSec;
-    if (i > 0) total += transitionSec;
-  });
+    total += setupSec + steps * item.holdSec + (steps - 1) * transitionSec;
+  }
   return total;
 }
 
-export function createSession(routine: Routine, exercises: Exercise[], now: number): Session | null {
+export function createSession(routine: Routine, exercises: Exercise[], now: number, setupSec = 0): Session | null {
   const items: SessionItem[] = [];
   for (const it of routine.items) {
     const ex = exercises.find((e) => e.id === it.exerciseId);
@@ -69,11 +84,7 @@ export function createSession(routine: Routine, exercises: Exercise[], now: numb
     startedAt: now,
     items,
     current: 0,
-    step: 0,
-    phase: 'hold',
-    running: false,
-    endsAt: null,
-    remainingMs: first.holdSec * 1000,
+    ...fresh(first, setupSec),
   };
 }
 
@@ -87,18 +98,38 @@ export function pause(s: Session, now: number): Session {
   return { ...s, running: false, endsAt: null, remainingMs: remainingMs(s, now) };
 }
 
-/** Remet le maintien en cours a zero, chrono arrete. */
-export function restartStep(s: Session): Session {
+/**
+ * Remet le maintien en cours a zero, chrono arrete. Avec une mise en place,
+ * on y repasse : recommencer, c'est souvent se replacer.
+ */
+export function restartStep(s: Session, setupSec = 0): Session {
   const item = s.items[s.current];
   if (!item) return s;
-  return { ...s, running: false, endsAt: null, phase: 'hold', remainingMs: item.holdSec * 1000 };
+  return setupSec > 0
+    ? { ...s, running: false, endsAt: null, phase: 'setup', remainingMs: setupSec * 1000 }
+    : { ...s, running: false, endsAt: null, phase: 'hold', remainingMs: item.holdSec * 1000 };
 }
 
 /** Fait d'un exercice l'exercice courant, depuis son debut. */
-export function select(s: Session, index: number): Session {
+export function select(s: Session, index: number, setupSec = 0): Session {
   const item = s.items[index];
   if (!item) return s;
-  return { ...s, current: index, step: 0, phase: 'hold', running: false, endsAt: null, remainingMs: item.holdSec * 1000 };
+  return { ...s, current: index, ...fresh(item, setupSec) };
+}
+
+/** Saute la mise en place ou la pause : le maintien commence tout de suite. */
+export function skipPrep(s: Session, now: number): Session {
+  const item = s.items[s.current];
+  if (!item || s.phase === 'hold') return s;
+  const ms = item.holdSec * 1000;
+  return { ...s, phase: 'hold', running: true, endsAt: now + ms, remainingMs: ms };
+}
+
+/** Ce maintien est le tout dernier de la seance : sa fin la termine. */
+export function isFinalStep(s: Session): boolean {
+  const item = s.items[s.current];
+  if (!item || s.phase !== 'hold' || s.step + 1 < stepsOf(item)) return false;
+  return s.items.every((it, i) => i === s.current || it.done);
 }
 
 /** Premier exercice non fait apres `from`, en revenant au debut si besoin. */
@@ -128,13 +159,13 @@ export function elapsedMs(s: Session, now: number): number {
   return Math.max(0, (s.finishedAt ?? now) - s.startedAt);
 }
 
-export function toggleDone(s: Session, index: number, now: number = Date.now()): Session {
+export function toggleDone(s: Session, index: number, now: number = Date.now(), setupSec = 0): Session {
   const items = s.items.map((it, i) => (i === index ? { ...it, done: !it.done } : it));
   const next = stampFinish({ ...s, items }, now);
   // Cocher l'exercice courant a la main : on passe au suivant.
   if (index === s.current && items[index]!.done) {
     const n = nextPending(items, index);
-    return n === -1 ? { ...next, running: false, endsAt: null } : select(next, n);
+    return n === -1 ? { ...next, running: false, endsAt: null } : select(next, n, setupSec);
   }
   return next;
 }
@@ -142,7 +173,7 @@ export function toggleDone(s: Session, index: number, now: number = Date.now()):
 export type SessionEvent =
   /** Fin d'un maintien, l'exercice continue. */
   | 'step'
-  /** Fin de la pause, le maintien suivant commence. */
+  /** Fin de la pause ou de la mise en place, le maintien commence. */
   | 'go'
   /** Dernier maintien de l'exercice termine. */
   | 'exercise'
@@ -157,8 +188,9 @@ export function advance(s: Session, settings: Settings): { session: Session; eve
   const item = s.items[s.current]!;
   const at = s.endsAt ?? Date.now();
   const transitionMs = settings.transitionSec * 1000;
+  const setupMs = (settings.setupSec ?? 0) * 1000;
 
-  if (s.phase === 'prep') {
+  if (s.phase === 'prep' || s.phase === 'setup') {
     return {
       session: { ...s, phase: 'hold', running: true, endsAt: at + item.holdSec * 1000, remainingMs: item.holdSec * 1000 },
       event: 'go',
@@ -181,11 +213,12 @@ export function advance(s: Session, settings: Settings): { session: Session; eve
   }
 
   const nextItem = items[n]!;
-  let session: Session = { ...s, items, current: n, step: 0, phase: 'hold', running: false, endsAt: null, remainingMs: nextItem.holdSec * 1000 };
+  let session: Session = { ...s, items, current: n, ...fresh(nextItem, settings.setupSec ?? 0) };
+  // Enchainement automatique : le decompte de mise en place part tout seul.
   if (settings.autoNext) {
     session =
-      transitionMs > 0
-        ? { ...session, phase: 'prep', running: true, endsAt: at + transitionMs, remainingMs: transitionMs }
+      setupMs > 0
+        ? { ...session, running: true, endsAt: at + setupMs }
         : { ...session, running: true, endsAt: at + nextItem.holdSec * 1000 };
   }
   return { session, event: 'exercise' };

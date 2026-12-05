@@ -7,21 +7,24 @@
 
 import { useEffect } from 'react';
 import { useStore } from '@/store/store';
-import { catchUp } from '@/lib/session';
+import { catchUp, isFinalStep } from '@/lib/session';
 import { cancelCues, phaseEnded, scheduleCues, setKeepAwake } from '@/lib/feedback';
 
 export function useSessionRunner(): void {
   const running = useStore((s) => s.session?.running ?? false);
   const endsAt = useStore((s) => s.session?.endsAt ?? null);
   const phase = useStore((s) => s.session?.phase ?? 'hold');
+  const final = useStore((s) => (s.session ? isFinalStep(s.session) : false));
   const active = useStore((s) => s.session !== null);
   const { sound, chimeId, countdownBeeps, keepAwake } = useStore((s) => s.settings);
 
   // Sons programmes d'avance pour la phase en cours, refaits a chaque changement.
+  // Mise en place et pause finissent sur le meme « top » ; le dernier maintien, sur la fanfare.
+  const kind = phase === 'hold' ? (final ? 'final' : 'hold') : 'prep';
   useEffect(() => {
-    if (running && endsAt !== null) void scheduleCues(endsAt, phase, { sound, chimeId, countdownBeeps });
+    if (running && endsAt !== null) void scheduleCues(endsAt, kind, { sound, chimeId, countdownBeeps });
     else cancelCues();
-  }, [running, endsAt, phase, sound, chimeId, countdownBeeps]);
+  }, [running, endsAt, kind, sound, chimeId, countdownBeeps]);
 
   useEffect(() => {
     setKeepAwake(active && keepAwake);
@@ -37,9 +40,12 @@ export function useSessionRunner(): void {
       const now = Date.now();
       const { session: next, events } = catchUp(session, now, settings);
       // Seul le dernier evenement s'annonce : les precedents sont passes.
-      // « go » clot une pause ; tous les autres, un maintien.
+      // « go » clot une pause ou une mise en place ; « finished », la seance.
       const last = events[events.length - 1];
-      if (last) phaseEnded(last.event === 'go' ? 'prep' : 'hold', now - last.at, settings.vibration);
+      if (last) {
+        const ended = last.event === 'go' ? 'prep' : last.event === 'finished' ? 'final' : 'hold';
+        phaseEnded(ended, now - last.at, settings.vibration);
+      }
       setSession(next);
     };
     const id = window.setInterval(tick, 200);

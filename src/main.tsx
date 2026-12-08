@@ -4,6 +4,7 @@ import { HashRouter } from 'react-router-dom';
 import App from './App';
 import { primeAudio, setSilentBypass } from './lib/feedback';
 import { isIOS } from './lib/platform';
+import { watchTheme } from './lib/theme';
 import { useStore } from './store/store';
 import './styles/index.css';
 
@@ -22,6 +23,11 @@ window.addEventListener('resize', syncViewportHeight);
 window.addEventListener('orientationchange', syncViewportHeight);
 
 primeAudio();
+
+watchTheme(
+  () => useStore.getState().settings.theme,
+  (cb) => useStore.subscribe(cb),
+);
 
 /**
  * Sur iPhone, passer outre le bouton silence met en pause la musique d'une

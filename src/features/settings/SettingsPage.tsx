@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Info } from 'lucide-react';
+import { Info, Moon, Smartphone, Sun } from 'lucide-react';
 import { useStore } from '@/store/store';
 import { CHIMES } from '@/lib/restChime';
 import { preview } from '@/lib/feedback';
@@ -11,6 +11,12 @@ import { InstallLink } from '@/features/install/IOSInstallPrompt';
 import BackupSection from '@/features/backup/BackupSection';
 
 const DEVICE = platform === 'ipad' ? 'iPad' : 'iPhone';
+
+const THEMES = [
+  ['system', 'Auto', Smartphone],
+  ['light', 'Clair', Sun],
+  ['dark', 'Sombre', Moon],
+] as const;
 
 /** Pourquoi la vibration marche ou non, selon l'appareil qui affiche la page. */
 function vibrationInfo(): { hint?: string; title: string; body: ReactNode } {
@@ -177,7 +183,7 @@ export default function SettingsPage() {
                       onClick={() => update({ setupMode: mode })}
                       className={cx(
                         'pressable min-h-[40px] rounded-lg px-2 text-[13px] font-bold leading-tight transition-colors',
-                        settings.setupMode === mode ? 'bg-white text-ink shadow-sm' : 'text-ink-2',
+                        settings.setupMode === mode ? 'bg-raised text-ink shadow-sm' : 'text-ink-2',
                       )}
                     >
                       {label}
@@ -226,6 +232,37 @@ export default function SettingsPage() {
               checked={settings.keepAwake}
               onChange={(keepAwake) => update({ keepAwake })}
             />
+          </Card>
+        </section>
+
+        <section>
+          <p className="mb-2 px-1 font-display text-[13px] font-bold uppercase tracking-[1.5px] text-ink-3">Apparence</p>
+          <Card className="px-4 py-3">
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-alt p-1" role="radiogroup" aria-label="Thème">
+              {THEMES.map(([theme, label, Icon]) => (
+                <button
+                  key={theme}
+                  type="button"
+                  role="radio"
+                  aria-checked={settings.theme === theme}
+                  onClick={() => update({ theme })}
+                  className={cx(
+                    'pressable flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-bold transition-colors',
+                    settings.theme === theme ? 'bg-raised text-ink shadow-sm' : 'text-ink-2',
+                  )}
+                >
+                  <Icon size={16} strokeWidth={2.4} aria-hidden />
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-[12px] leading-snug text-ink-2">
+              {settings.theme === 'system'
+                ? 'Suit le mode clair ou sombre de ton téléphone.'
+                : settings.theme === 'dark'
+                  ? 'Toujours sombre, quel que soit le réglage du téléphone.'
+                  : 'Toujours clair, quel que soit le réglage du téléphone.'}
+            </p>
           </Card>
         </section>
 

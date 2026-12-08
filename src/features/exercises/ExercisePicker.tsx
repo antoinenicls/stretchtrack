@@ -53,6 +53,7 @@ export default function ExercisePicker({
       >
         <ExerciseBrowser
           sticky
+          inSheet
           exercises={exercises}
           onCreate={(name, category) => setCreating({ name, category })}
           renderRow={(exercise) => {
@@ -71,7 +72,7 @@ export default function ExercisePicker({
                 <span
                   className={cx(
                     'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
-                    on ? 'border-accent bg-accent text-white' : 'border-black/15',
+                    on ? 'border-accent bg-accent text-white' : 'border-ink/15',
                   )}
                 >
                   {on && <Check size={14} strokeWidth={3.2} />}

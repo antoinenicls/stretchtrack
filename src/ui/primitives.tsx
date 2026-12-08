@@ -33,7 +33,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const BUTTON_STYLES: Record<ButtonVariant, string> = {
   primary: 'bg-accent text-white active:bg-accent-dark',
-  secondary: 'border-[1.5px] border-black/15 bg-white text-ink active:bg-alt',
+  secondary: 'border-[1.5px] border-ink/15 bg-surface text-ink active:bg-alt',
   ghost: 'bg-transparent text-ink-2 active:bg-alt',
   // Action secondaire mais bien vivante. Une VARIANTE et non un `text-accent`
   // ajoute a `ghost` : entre deux utilitaires de couleur, c'est l'ordre dans
@@ -43,7 +43,7 @@ const BUTTON_STYLES: Record<ButtonVariant, string> = {
   // Boutons pleine largeur teintes de la capture Strong : fond doux, texte
   // colore, aucune bordure.
   tinted: 'bg-accent-soft text-accent active:bg-accent-border',
-  danger: 'bg-red-50 text-red-600 active:bg-red-100',
+  danger: 'bg-red-50 text-red-600 active:bg-red-100 dark:bg-red-500/15 dark:text-red-400 dark:active:bg-red-500/25',
   success: 'bg-done text-white active:brightness-95',
 };
 
@@ -269,7 +269,7 @@ export function Sheet({
         aria-label="Fermer"
         onClick={onClose}
         className={cx(
-          'absolute inset-0 bg-black/25',
+          'absolute inset-0 bg-black/25 dark:bg-black/60',
           closing ? 'animate-fade-out' : 'animate-fade-in',
         )}
       />
@@ -288,11 +288,11 @@ export function Sheet({
           ecraserait sinon. */}
       <div
         ref={panelRef}
-        className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[24px] bg-white"
+        className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[24px] bg-surface"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         {/* Poignee : la feuille se ferme en glissant vers le bas. */}
-        <div aria-hidden className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-black/15" />
+        <div aria-hidden className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-ink/15" />
         <div className="flex items-center justify-between border-b border-line px-4 pb-3 pt-1">
           <h2 className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{title}</h2>
           <Button variant="ghost" onClick={onClose} className="px-3">
@@ -353,7 +353,7 @@ export function Toggle({
           aria-hidden
           className={cx(
             'relative block h-[31px] w-[51px] shrink-0 rounded-pill transition-colors duration-200',
-            checked ? 'bg-done' : 'bg-black/10',
+            checked ? 'bg-done' : 'bg-ink/10 dark:bg-ink/20',
           )}
         >
           <span
@@ -420,7 +420,7 @@ export function Stepper({
           type="button"
           onClick={() => setDraft(String(value))}
           aria-label={`${label} : ${format(value)}, toucher pour saisir`}
-          className="num min-h-[40px] min-w-[52px] rounded-lg px-1 text-center font-display text-[17px] font-extrabold underline decoration-black/15 decoration-dotted underline-offset-4 active:bg-alt"
+          className="num min-h-[40px] min-w-[52px] rounded-lg px-1 text-center font-display text-[17px] font-extrabold underline decoration-ink/20 decoration-dotted underline-offset-4 active:bg-alt"
         >
           {format(value)}
         </button>

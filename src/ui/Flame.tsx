@@ -28,7 +28,8 @@ export default function Flame({ state, size = 'lg' }: { state: FlameState; size?
 
   const colors =
     state === 'out'
-      ? { outer: ['#D4D4D8', '#E4E4E7'], inner: ['#F4F4F5', '#FAFAFA'] }
+      ? // Flamme eteinte : grise, et sombre en theme sombre (variables de index.css).
+        { outer: ['var(--flame-off-1)', 'var(--flame-off-2)'], inner: ['var(--flame-off-3)', 'var(--flame-off-4)'] }
       : { outer: ['#EA580C', '#FBBF24'], inner: ['#FDE68A', '#FFFBEB'] };
 
   return (
@@ -51,12 +52,12 @@ export default function Flame({ state, size = 'lg' }: { state: FlameState; size?
       >
         <defs>
           <linearGradient id={outer} x1="0" y1="1" x2="0" y2="0">
-            <stop offset="0%" stopColor={colors.outer[0]} />
-            <stop offset="100%" stopColor={colors.outer[1]} />
+            <stop offset="0%" style={{ stopColor: colors.outer[0] }} />
+            <stop offset="100%" style={{ stopColor: colors.outer[1] }} />
           </linearGradient>
           <linearGradient id={inner} x1="0" y1="1" x2="0" y2="0">
-            <stop offset="0%" stopColor={colors.inner[0]} />
-            <stop offset="100%" stopColor={colors.inner[1]} />
+            <stop offset="0%" style={{ stopColor: colors.inner[0] }} />
+            <stop offset="100%" style={{ stopColor: colors.inner[1] }} />
           </linearGradient>
         </defs>
         <path

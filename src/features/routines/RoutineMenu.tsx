@@ -33,13 +33,13 @@ function MenuRow({
       <span
         className={cx(
           'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg',
-          danger ? 'bg-red-50 text-red-600' : 'bg-accent-soft text-accent',
+          danger ? 'bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400' : 'bg-accent-soft text-accent',
         )}
       >
         {icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className={cx('block text-[15px] font-semibold', danger && 'text-red-600')}>{label}</span>
+        <span className={cx('block text-[15px] font-semibold', danger && 'text-red-600 dark:text-red-400')}>{label}</span>
         <span className="block text-[12px] leading-snug text-ink-2">{hint}</span>
       </span>
       {!danger && <ChevronRight size={17} className="shrink-0 text-ink-3" />}

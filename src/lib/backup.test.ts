@@ -124,6 +124,8 @@ describe('sauvegarde', () => {
     expect(d.exercises[0]).toMatchObject({ id: 'perso', name: 'Mon étirement', holdSec: 40, notes: 'genou souple' });
     expect(d.routines[0]!.items[0]).toMatchObject({ exerciseId: 'perso', holdSec: 50, reps: 2, notes: 'doux' });
     expect(d.settings).toMatchObject({ sound: false, chimeId: 'gong', setupSec: 15, dailyGoal: 2 });
+    // Sauvegarde d'avant le theme sombre : l'app suit le telephone.
+    expect(d.settings.theme).toBe('system');
     expect(d.history).toEqual([
       { id: 'h1', routineId: 'r1', name: 'Matin', at: 1796000000000, durationMs: 410000, exercises: 1 },
     ]);

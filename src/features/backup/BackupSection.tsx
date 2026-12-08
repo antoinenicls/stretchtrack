@@ -234,7 +234,7 @@ function RestoreSheet({ open, onClose, onRestored }: { open: boolean; onClose: (
 
         {error && (
           <>
-            <p className="rounded-xl bg-red-50 px-4 py-3 text-[14px] leading-snug text-red-700">{error}</p>
+            <p className="rounded-xl bg-red-50 px-4 py-3 text-[14px] leading-snug text-red-700 dark:bg-red-500/15 dark:text-red-300">{error}</p>
             <Button full variant="tinted" onClick={() => inputRef.current?.click()}>
               Choisir un autre fichier
             </Button>

@@ -11,6 +11,7 @@ import { FALLBACK_CATEGORY, RECATEGORIZED, SEED_EXERCISES, SEED_ROUTINES, isCate
 import * as engine from '@/lib/session';
 import { CHANGELOG } from '@/data/changelog';
 import { moveIndex } from '@/lib/streak';
+import { isThemePref } from '@/lib/theme';
 import type { DoneSession, Exercise, Routine, RoutineItem, Session, Settings } from '@/types';
 
 /** Version du format enregistre. A incrementer avec une migration dans `migratePersisted`. */
@@ -28,6 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoNext: false,
   keepAwake: true,
   ignoreSilentSwitch: true,
+  theme: 'system',
 };
 
 /**
@@ -277,9 +279,10 @@ export const useStore = create<State>()(
 
 /** Une valeur inattendue (fichier retouche, version future) retombe sur le defaut. */
 export function normalizeSettings(settings: Settings): Settings {
-  return settings.setupMode === 'each' || settings.setupMode === 'first'
-    ? settings
-    : { ...settings, setupMode: DEFAULT_SETTINGS.setupMode };
+  const out = { ...settings };
+  if (out.setupMode !== 'each' && out.setupMode !== 'first') out.setupMode = DEFAULT_SETTINGS.setupMode;
+  if (!isThemePref(out.theme)) out.theme = DEFAULT_SETTINGS.theme;
+  return out;
 }
 
 /**

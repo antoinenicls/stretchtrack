@@ -78,7 +78,7 @@ export default function ImportSheet({ open, onClose }: { open: boolean; onClose:
 
         {error && (
           <>
-            <p className="rounded-xl border-l-[3px] border-pr bg-pr-soft px-3 py-2.5 text-[14px] leading-snug text-[#92400E]">
+            <p className="rounded-xl border-l-[3px] border-pr bg-pr-soft px-3 py-2.5 text-[14px] leading-snug text-pr-ink">
               {error}
             </p>
             <Button full variant="secondary" onClick={() => inputRef.current?.click()}>
@@ -95,7 +95,7 @@ export default function ImportSheet({ open, onClose }: { open: boolean; onClose:
             </div>
 
             {program.note && (
-              <p className="rounded-xl border-l-[3px] border-pr bg-pr-soft px-3 py-2.5 text-[14px] leading-snug text-[#92400E]">
+              <p className="rounded-xl border-l-[3px] border-pr bg-pr-soft px-3 py-2.5 text-[14px] leading-snug text-pr-ink">
                 {program.note}
               </p>
             )}

@@ -46,7 +46,7 @@ export function StreakCard({ streak, total }: { streak: DayStreak; total: number
         <div
           className={cx(
             'relative flex min-w-0 flex-1 items-center gap-3 overflow-hidden p-4',
-            state === 'lit' && 'bg-gradient-to-br from-orange-50 via-amber-50/60 to-white',
+            state === 'lit' && 'bg-gradient-to-br from-orange-50 via-amber-50/60 to-surface dark:from-orange-500/20 dark:via-amber-500/5',
           )}
         >
           <Flame state={state} />
@@ -54,7 +54,7 @@ export function StreakCard({ streak, total }: { streak: DayStreak; total: number
             <p
               className={cx(
                 'num font-display text-[34px] font-black leading-none tracking-[-1px]',
-                state === 'lit' ? 'text-orange-600' : state === 'pending' ? 'text-ink' : 'text-ink-3',
+                state === 'lit' ? 'text-orange-600 dark:text-orange-400' : state === 'pending' ? 'text-ink' : 'text-ink-3',
               )}
             >
               {streak.current}

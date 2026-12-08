@@ -10,6 +10,11 @@ import type { ChangelogEntry } from '@/lib/whatsNew';
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-08-theme-sombre',
+    title: 'Thème sombre',
+    body: 'StretchTrack suit maintenant le mode sombre de ton téléphone. Pour forcer le clair ou le sombre : Réglages › Apparence.',
+  },
+  {
     id: '2026-12-05-supprimer-seance-faite',
     title: 'Retirer une séance du calendrier',
     body: 'Séance lancée par erreur ? Dans Suivi, touche le jour, puis la corbeille à côté de la séance, deux fois pour confirmer.',

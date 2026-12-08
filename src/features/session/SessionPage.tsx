@@ -129,7 +129,7 @@ export default function SessionPage() {
   return (
     <div className="flex min-h-full flex-col pb-[calc(env(safe-area-inset-bottom)+16px)]">
       {/* En-tete */}
-      <div className="sticky top-0 z-10 bg-white/95 backdrop-blur">
+      <div className="sticky top-0 z-10 bg-canvas/95 backdrop-blur">
         <div className="flex items-center gap-1 px-2 py-1">
           <button
             type="button"
@@ -170,7 +170,7 @@ export default function SessionPage() {
         <section className="px-4 pt-5 text-center">
           <p className="font-display text-[24px] font-black leading-tight tracking-[-0.03em]">{item.name}</p>
           {item.notes && (
-            <p className="mx-auto mt-2 max-w-[36ch] rounded-lg border-l-[3px] border-pr bg-pr-soft px-3 py-2 text-left text-[14px] leading-snug text-[#92400E]">
+            <p className="mx-auto mt-2 max-w-[36ch] rounded-lg border-l-[3px] border-pr bg-pr-soft px-3 py-2 text-left text-[14px] leading-snug text-pr-ink">
               {item.notes}
             </p>
           )}
@@ -183,7 +183,7 @@ export default function SessionPage() {
             className="relative mx-auto mt-5 block h-[232px] w-[232px] max-w-full"
           >
             <svg viewBox="0 0 232 232" className="h-full w-full -rotate-90">
-              <circle cx="116" cy="116" r={R} fill="none" stroke="#F5F5F7" strokeWidth="14" />
+              <circle cx="116" cy="116" r={R} fill="none" className="stroke-alt" strokeWidth="14" />
               <circle
                 cx="116"
                 cy="116"
@@ -232,7 +232,7 @@ export default function SessionPage() {
                   key={i}
                   className={cx(
                     'h-2 rounded-full transition-all duration-300',
-                    i < session.step ? 'w-2 bg-done' : i === session.step ? 'w-5 bg-accent' : 'w-2 bg-black/10',
+                    i < session.step ? 'w-2 bg-done' : i === session.step ? 'w-5 bg-accent' : 'w-2 bg-ink/10',
                   )}
                 />
               ))}
@@ -252,8 +252,8 @@ export default function SessionPage() {
               type="button"
               onClick={toggleRun}
               className={cx(
-                'pressable flex h-[76px] w-[76px] items-center justify-center rounded-full text-white shadow-lg',
-                session.running ? 'bg-ink active:bg-black' : 'bg-accent active:bg-accent-dark',
+                'pressable flex h-[76px] w-[76px] items-center justify-center rounded-full shadow-lg',
+                session.running ? 'bg-ink text-canvas active:bg-ink-2' : 'bg-accent text-white active:bg-accent-dark',
               )}
               aria-label={session.running ? 'Pause' : 'Démarrer'}
             >
@@ -335,7 +335,7 @@ export default function SessionPage() {
                   <span
                     className={cx(
                       'flex h-7 w-7 items-center justify-center rounded-full border-2 transition-colors duration-200',
-                      it.done ? 'border-done bg-done text-white animate-check-pop' : 'border-black/15',
+                      it.done ? 'border-done bg-done text-white animate-check-pop' : 'border-ink/15',
                     )}
                   >
                     {it.done && <Check size={16} strokeWidth={3.2} />}
@@ -402,10 +402,10 @@ function FinishedCard({ session, now, onEnd }: { session: Session; now: number; 
         {clock(engine.elapsedMs(session, now))}
       </p>
 
-      <div className="mt-5 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-sm animate-scale-in">
+      <div className="mt-5 flex items-center gap-3 rounded-2xl bg-surface px-4 py-3 shadow-sm animate-scale-in">
         <Flame state={streak.todayDone ? 'lit' : streak.current > 0 ? 'pending' : 'out'} />
         <div className="text-left">
-          <p className="num font-display text-[22px] font-black leading-none text-orange-600">
+          <p className="num font-display text-[22px] font-black leading-none text-orange-600 dark:text-orange-400">
             {streak.current} jour{streak.current > 1 ? 's' : ''}
           </p>
           <p className="mt-1 text-[13px] leading-snug text-ink-2">

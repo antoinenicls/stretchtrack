@@ -66,6 +66,9 @@ export interface Routine {
   lastDoneAt?: number;
 }
 
+/** `system` : suit le mode clair / sombre du telephone. */
+export type ThemePref = 'system' | 'light' | 'dark';
+
 export interface Settings {
   sound: boolean;
   chimeId: ChimeId;
@@ -88,6 +91,7 @@ export interface Settings {
   keepAwake: boolean;
   /** iPhone : les sons passent meme bouton silence active (coupe la musique a cote). */
   ignoreSilentSwitch: boolean;
+  theme: ThemePref;
 }
 
 /** Copie figee d'un exercice au lancement : modifier la seance ne casse pas celle en cours. */

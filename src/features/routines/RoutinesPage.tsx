@@ -42,14 +42,14 @@ function StreakBadge() {
       aria-label={`${streak.current} jour${streak.current > 1 ? 's' : ''} d’affilée. Voir le suivi`}
       className={cx(
         'pressable flex h-10 shrink-0 items-center gap-1.5 rounded-pill pl-2.5 pr-3.5',
-        state === 'lit' ? 'bg-orange-50' : 'bg-alt',
+        state === 'lit' ? 'bg-orange-50 dark:bg-orange-500/15' : 'bg-alt',
       )}
     >
       <Flame state={state} size="sm" />
       <span
         className={cx(
           'num font-display text-[17px] font-black',
-          state === 'lit' ? 'text-orange-600' : state === 'pending' ? 'text-ink' : 'text-ink-3',
+          state === 'lit' ? 'text-orange-600 dark:text-orange-400' : state === 'pending' ? 'text-ink' : 'text-ink-3',
         )}
       >
         {streak.current}

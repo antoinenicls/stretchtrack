@@ -30,6 +30,25 @@ describe('mergePersisted', () => {
     expect(merged.installPromptDismissedAt).toBeNull();
   });
 
+  it('reglages d’avant le theme sombre : tout est garde, le theme suit le telephone', () => {
+    // Forme exacte des reglages enregistres avant l'ajout de `theme`.
+    const { theme: _absent, ...before } = { ...DEFAULT_SETTINGS, sound: false, transitionSec: 12, dailyGoal: 3 };
+    const old = {
+      exercises: [{ id: 'x', name: 'Ischios', category: 'ischios', holdSec: 30, sides: 'both', notes: '' }],
+      settings: before,
+      whatsNewSeen: ['a'],
+    };
+    const merged = mergePersisted(old, current);
+    expect(merged.exercises).toEqual(old.exercises);
+    expect(merged.settings).toEqual({ ...before, theme: 'system' });
+  });
+
+  it('un theme choisi est garde, une valeur inconnue retombe sur « système »', () => {
+    expect(mergePersisted({ settings: { theme: 'dark' } }, current).settings.theme).toBe('dark');
+    expect(mergePersisted({ settings: { theme: 'light' } }, current).settings.theme).toBe('light');
+    expect(mergePersisted({ settings: { theme: 'sepia' } }, current).settings.theme).toBe('system');
+  });
+
   it('garde la date de refus enregistree', () => {
     const merged = mergePersisted({ installPromptDismissedAt: 1234, whatsNewSeen: [] }, current);
     expect(merged.installPromptDismissedAt).toBe(1234);

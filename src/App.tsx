@@ -44,7 +44,7 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col" style={{ height: 'var(--vh)', paddingTop: TOP_EDGE }}>
-      <div aria-hidden className="fixed inset-x-0 top-0 z-40 bg-white" style={{ height: TOP_EDGE }} />
+      <div aria-hidden className="fixed inset-x-0 top-0 z-40 bg-canvas" style={{ height: TOP_EDGE }} />
       <main ref={mainRef} className="scroll-area flex-1">
         <div key={location.pathname} className="min-h-full animate-page-in">
           <Routes location={location}>
@@ -66,7 +66,7 @@ export default function App() {
 
       {!inSession && (
         <nav
-          className="relative z-30 shrink-0 border-t border-line bg-white/95 backdrop-blur"
+          className="relative z-30 shrink-0 border-t border-line bg-canvas/95 backdrop-blur"
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         >
           <ul className="flex">

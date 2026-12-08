@@ -22,12 +22,15 @@ export default function ExerciseBrowser({
   renderRow,
   onCreate,
   sticky = false,
+  inSheet = false,
 }: {
   exercises: Exercise[];
   renderRow: (exercise: Exercise) => ReactNode;
   onCreate: (name: string, category: CategoryId | undefined) => void;
   /** Recherche collee en haut quand la liste defile (onglet). */
   sticky?: boolean;
+  /** Dans une feuille : la recherche collee prend son fond, pas celui de l'ecran (distincts en sombre). */
+  inSheet?: boolean;
 }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<CategoryId | null>(null);
@@ -45,7 +48,7 @@ export default function ExerciseBrowser({
 
   return (
     <div>
-      <div className={cx('bg-white pb-2', sticky && 'sticky top-0 z-10')}>
+      <div className={cx(inSheet ? 'bg-surface' : 'bg-canvas', 'pb-2', sticky && 'sticky top-0 z-10')}>
         <label className="flex items-center gap-2 rounded-xl bg-alt px-3">
           <Search size={18} className="shrink-0 text-ink-3" />
           <input

@@ -26,6 +26,7 @@ const settings: Settings = {
   autoNext: false,
   keepAwake: true,
   ignoreSilentSwitch: true,
+  theme: 'system',
 };
 
 describe('session', () => {
